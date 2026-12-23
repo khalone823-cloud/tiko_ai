@@ -148,7 +148,7 @@ function follow(T, t, c) {                            // 앞 이야기(c)를 보
   const b = bare(t), full = x => x + (/\?/.test(t) || !/[?]$/.test(x) ? '?' : ''); if (!c || !c.s) return null; let m;
   if ((m = b.match(PRON)) && !(m[2] === '그게' && /^그게 (뭐|무슨)/.test(b))) { const js = m[2] === '그가' ? jo(c.s, '이', '가') : /(게|가|이)$/.test(m[2]) && !/^(그건|거긴)/.test(m[2]) ? jo(c.s, '이', '가') : /(은|는|건|긴)$/.test(m[2]) ? eun(c.s) : c.s, rest = b.slice(m[0].length); return rest.trim() ? full(js + rest) : null; }
   const lead = b.replace(/^(그럼|그러면|근데|그런데|그리고) /, '');
-  if ((m = lead.match(/^(\S+(?: \S+)?)(은|는)$/)) && c.f && T.key(m[1]) !== T.key(c.s)) { const at = c.f.s.match(/^(.+?)의 (.+)$/); const tries = [at && `${m[1]}의 ${eun(at[2])} ${c.f.p}`, `${eun(m[1])} ${c.f.p}`].filter(Boolean); for (const x of tries) if (T.ask(x + '?').type === 'answer') return x + '?'; if (c.f.p) return tries[0] + '?'; }
+  if ((m = lead.match(/^(\S+(?: \S+)?)(은|는)$/)) && c.f && T.key(m[1]) !== T.key(c.s)) { const at = c.f.s.match(/^(.+?)의 (.+)$/) || (z => z && T.about(T.key(`${z[1]}의 ${z[2]}`)).length ? z : null)(c.f.s.match(/^(\S+) (\S+)$/)); const tries = [at && `${m[1]}의 ${eun(at[2])} ${c.f.p}`, `${eun(m[1])} ${c.f.p}`].filter(Boolean); for (const x of tries) if (T.ask(x + '?').type === 'answer') return x + '?'; if (c.f.p) return tries[0] + '?'; }
   if (!parse(lead) && !V.subjects(T, lead.split(' ')[0]).length && /^(어디|언제|뭘|무엇을|어떻게|몇|왜 \S|얼마나)/.test(lead)) return full(`${eun(c.s)} ${lead}`);
   if (!parse(lead) && /\?/.test(t) && lead.split(' ').length < 4 && !/^(뭐|뭘|무엇을) ?(알|배|외|기억)/.test(lead) && !/ (뭐가|누가|무엇이) /.test(lead) && !/^(왜|진짜|정말|누가|누구)/.test(lead)) { const x = `${eun(c.s)} ${lead}?`, f = parse(x); if (f && T.ask(x).type === 'answer') return x; }
   return null;
