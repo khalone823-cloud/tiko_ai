@@ -26,7 +26,7 @@ const on = {
     document.querySelectorAll('.log').forEach(l => l.replaceChildren()); m.log.forEach(x => show(x, true)); asks(m.asks); setPend(null); keep();
     $('roomline').hidden = $('care').hidden = false; $('lobby').hidden = true; document.querySelector('nav').hidden = false;
     $('where').textContent = m.durable ? '지식은 서버에 저장돼 있어.' : '서버가 다시 켜지면 지식이 지워질 수 있어. 그때는 전에 왔던 친구의 브라우저에 남은 사본으로 되살려. 중요한 지식은 뇌 저장하기로 파일을 남겨 줘.';
-    empty(); love = m.love; count(...love);
+    empty(); playShow(null); playRank(m.rank, m.you); love = m.love; count(...love);
     go(tab); boss(); $('work').textContent = '';
   },
   err(m) { leave(m.text); },
@@ -39,6 +39,8 @@ const on = {
   typing(m) { typing(m.ch, true); },
   rubbed(m) { document.querySelector(`.m[data-id="${CSS.escape(m.id)}"]`)?.remove(); empty(); },
   go(m) { go(m.tab); },
+  play(m) { playShow(m.s); if (tab === 'play') { bar(); if (!m.s.over) $('msg').focus(); } },
+  rank(m) { playRank(m.rank); },
   love(m) { love = m.love; cared(m.k, m.line, m.who === S.you ? '' : `${m.n}, ${m.k === 'pet' ? '쓰다듬는 중' : '칭찬하는 중'}`, ...love); keep(); },
   acted(m) { document.querySelector(`.acts[data-id="${CSS.escape(m.id)}"]`)?.remove(); },
   recs(m) { m.del.forEach(i => { recs.delete(i); gone = [...gone.filter(x => x !== i), i].slice(-1000); }); m.set.forEach(r => { gone = gone.filter(x => x !== r.id); }); m.set.forEach(r => recs.set(r.id, r)); keep(); if (tab === 'book') book(); },
@@ -53,7 +55,7 @@ let bt,b0=0;function busyFace(on){const c=$('tico').classList;clearTimeout(bt);i
 let kt; function keep() { clearTimeout(kt); kt = setTimeout(() => { if (!S) return; put(CK, { durable: S.durable, love, gone, recs: [...recs.values()].filter(x => !x.seed) }); }, 500); }
 
 /* ---- 입구 ---- */
-function lobby(text) { $('care').hidden = true; for (const i of ['teach', 'ask', 'talk', 'lesson', 'book', 'bar', 'roomline']) $(i).hidden = true; document.querySelector('nav').hidden = true; $('lobby').hidden = false; $('err').textContent = text || ''; }
+function lobby(text) { $('care').hidden = true; for (const i of ['teach', 'ask', 'play', 'talk', 'lesson', 'book', 'bar', 'roomline']) $(i).hidden = true; document.querySelector('nav').hidden = true; $('lobby').hidden = false; $('err').textContent = text || ''; }
 $('jf').onsubmit = e => { e.preventDefault(); enter(); };
 $('out').onclick = () => leave();
 $('copy').onclick = async () => { const u = location.origin + '/'; try { await navigator.clipboard.writeText(u); toast('주소를 복사했어. 친구에게 보내 줘!'); } catch { toast(u); } };
@@ -103,6 +105,7 @@ function glow(ids) { lit = ids; $('dots').classList.toggle('dim', lit.some(i => 
 const TAB = {
   teach: { hint: () => pend ? '답을 적어 줘' : '예: 고양이는 동물이야', none: '티코에게 새로운 걸 가르쳐 줘!\n"고양이는 동물이야"처럼 말하면 바로 외워.' },
   ask: { hint: () => '무엇이든 물어봐', none: '티코에게 물어봐!\n배운 걸 이어서 생각하고, 이야기도 지어 줘.', tips: ['고래는 새끼를 낳아?', '펭귄은 날 수 있어?', '고래 이야기 지어줘', '석영에 대해 글 써줘', '고양이랑 강아지 비교해줘', '뭐 알아?', '심심해'] },
+  play: { game: true, hint: () => '이을 낱말' },
   talk: { hint: () => '친구들에게 말하기', none: '친구들끼리 이야기하는 곳이야.\n여기서 한 말은 티코가 배우지 않아.' },
 };
 const box = ch => $(ch).firstElementChild, dots = {}, dt = {};
@@ -110,9 +113,9 @@ function typing(ch, on) {
   clearTimeout(dt[ch]); dots[ch]?.remove(); delete dots[ch]; if (!on) return; const v = $(ch), low = v.scrollHeight - v.scrollTop - v.clientHeight < 140;
   dots[ch] = el('div', { className: 'm dots' }, el('p', { textContent: '문장 짓는 중…' })); box(ch).append(dots[ch]); if (low) v.scrollTop = 1e9; dt[ch] = setTimeout(() => typing(ch, false), 20000);
 }
-function empty() { for (const ch in TAB) { const l = box(ch), n = l.querySelector('.none'); if (l.querySelector('.m')) n?.remove(); else if (!n) l.append(el('p', { className: 'none', style: 'white-space:pre-wrap', textContent: TAB[ch].none })); } }
+function empty() { for (const ch in TAB) { if (TAB[ch].game) continue; const l = box(ch), n = l.querySelector('.none'); if (l.querySelector('.m')) n?.remove(); else if (!n) l.append(el('p', { className: 'none', style: 'white-space:pre-wrap', textContent: TAB[ch].none })); } }
 function show(m, old) {
-  const ch = TAB[m.ch] ? m.ch : 'ask', me = S && m.who === S.you, pal = !me && m.who !== 'tico', d = el('div', { className: 'm' + (me ? ' me' : pal ? ' pal' : '') }), l = box(ch); if (hidden.has(m.who)) return;
+  const ch = TAB[m.ch] && !TAB[m.ch].game ? m.ch : 'ask', me = S && m.who === S.you, pal = !me && m.who !== 'tico', d = el('div', { className: 'm' + (me ? ' me' : pal ? ' pal' : '') }), l = box(ch); if (hidden.has(m.who)) return;
   d.dataset.id = m.id; d.dataset.who = m.who; const when = ch === 'talk' && m.t ? new Date(m.t).toLocaleTimeString('ko', { hour: 'numeric', minute: '2-digit' }) : '';
   if (pal || ch === 'talk') {
     const by = el('p', { className: 'by' }); if (pal) { const i = el('i'); i.style.background = color(m.who); by.append(i, m.n + ' '); } by.append(when);
@@ -129,11 +132,11 @@ function badge() { for (const ch in unread) { const b = document.querySelector(`
 function setPend(q) { pend = q; bar(); }
 let nask = 0;
 function bar() {                                      // 아래 입력칸을 지금 탭에 맞추기
-  const T = TAB[tab]; $('bar').hidden = !T; if (!T) return; $('msg').placeholder = T.hint(); $('pend').hidden = !(pend && tab === 'teach'); $('pend').firstChild.textContent = pend ? `"${pend}"의 답을 기다리는 중` : '';
+  const T = TAB[tab]; $('bar').hidden = !T || T.game && !playing(); if (!T) return; $('msg').placeholder = T.hint(); $('pend').hidden = !(pend && tab === 'teach'); $('pend').firstChild.textContent = pend ? `"${pend}"의 답을 기다리는 중` : '';
   const btn = (t, f, on) => { const b = el('button', { type: 'button', textContent: t, onclick: f }); if (on !== undefined) b.setAttribute('aria-pressed', on); return b; };
   $('tips').replaceChildren(...(tab === 'teach' ? [btn(panel ? '교육 대화로 돌아가기' : `글·파일로 가르치기${nask ? ` / 궁금한 것 ${nask}개` : ''}`, () => { panel = !panel; go('teach'); }, panel)] : (T.tips || []).map(t => btn(t, () => send({ t: 'say', ch: tab, text: t }))))); $('tips').hidden = !$('tips').children.length;
 }
-$('f').onsubmit = e => { e.preventDefault(); const text = $('msg').value; if (panel) { panel = false; go('teach'); } if (text.trim() && send({ t: 'say', text, ch: tab })) $('msg').value = ''; $('msg').focus(); };
+$('f').onsubmit = e => { e.preventDefault(); const text = $('msg').value; if (panel) { panel = false; go('teach'); } if (tab === 'play') { if (text.trim() && send({ t: 'play', a: 'word', w: text })) $('msg').value = ''; return $('msg').focus(); } if (text.trim() && send({ t: 'say', text, ch: tab })) $('msg').value = ''; $('msg').focus(); };
 $('pendx').onclick = () => send({ t: 'cancel' });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && unread[tab]) { unread[tab] = 0; badge(); } });
 
@@ -166,11 +169,11 @@ let sure; $('wipe').onclick = () => { if (!sure) { $('wipe').textContent = '정�
 
 function go(v) {
   if (!TAB[v] && v !== 'book') v = 'teach'; if (TAB[tab]) draft[tab] = $('msg').value; const moved = v !== tab; tab = v; put('tico.tab', v); if (moved && TAB[v]) $('msg').value = draft[v] || '';
-  const see = v === 'teach' && panel ? 'lesson' : v; for (const x of ['teach', 'ask', 'talk', 'lesson', 'book']) $(x).hidden = x !== see;
-  document.querySelectorAll('nav button').forEach(b => b.setAttribute('aria-selected', b.dataset.v === v)); if (v in unread) { unread[v] = 0; badge(); } bar(); if (v === 'book') { edit = null; book(); } else if (see !== 'lesson') $(see).scrollTop = 1e9;
+  const see = v === 'teach' && panel ? 'lesson' : v; for (const x of ['teach', 'ask', 'play', 'talk', 'lesson', 'book']) $(x).hidden = x !== see;
+  document.querySelectorAll('nav button').forEach(b => b.setAttribute('aria-selected', b.dataset.v === v)); if (v in unread) { unread[v] = 0; badge(); } bar(); if (v === 'book') { edit = null; book(); } else if (see !== 'lesson' && see !== 'play') $(see).scrollTop = 1e9;
 }
 document.querySelectorAll('nav button').forEach(b => { b.onclick = () => { panel = false; go(b.dataset.v); }; });
 
-$('name').value = get('tico.name', ''); lobby();
+playInit({ send: m => send({ t: 'play', ...m }) }); $('name').value = get('tico.name', ''); lobby();
 if ($('name').value) enter();
 }

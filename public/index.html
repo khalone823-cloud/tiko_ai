@@ -68,7 +68,7 @@ nav button[aria-selected=true]{border-color:var(--red);font-weight:600}
 #bar{padding:10px 20px 14px;border-top:1px solid var(--line)}#bar form{display:flex;gap:8px}#bar form button{flex:none}
 #tips{display:flex;gap:6px;overflow-x:auto;padding-bottom:10px;scrollbar-width:none}#tips button{flex:none;font-size:14px}
 #pend{display:flex;align-items:center;gap:8px;font-size:14px;padding-bottom:6px}#pend span{flex:1}
-@media(max-width:759px){nav,.view,#bar{padding-left:16px;padding-right:16px}nav button{padding:8px 10px}}
+@media(max-width:759px){nav,.view,#bar{padding-left:16px;padding-right:16px}nav{gap:0;overflow-x:auto;scrollbar-width:none}nav button{padding:8px 9px;flex:none}}
 </style>
 <style>
 #lobby form{display:grid;gap:10px;justify-items:start;max-width:440px}#lobby label{width:100%}#lobby label input{margin-top:4px}#err{color:var(--red);font-weight:600;min-height:24px}
@@ -78,9 +78,10 @@ nav button[aria-selected=true]{border-color:var(--red);font-weight:600}
 <div class="view" id="lobby">
 <section><h2>누구야?</h2><p>여기 티코는 하나뿐이야. 누가 가르치든 모두의 티코가 똑똑해져.</p><form id="jf"><label>별명<input id="name" maxlength="10" autocomplete="nickname" placeholder="예: 별이"></label><button class="go">티코 만나기</button></form><p id="err" role="alert"></p></section>
 </div>
-<nav role="tablist" hidden><button role="tab" data-v="teach">교육<b></b></button><button role="tab" data-v="ask">질문<b></b></button><button role="tab" data-v="talk">채팅<b></b></button><button role="tab" data-v="book">지식장</button></nav>
+<nav role="tablist" hidden><button role="tab" data-v="teach">교육<b></b></button><button role="tab" data-v="ask">질문<b></b></button><button role="tab" data-v="play">끝말잇기</button><button role="tab" data-v="talk">채팅<b></b></button><button role="tab" data-v="book">지식장</button></nav>
 <div class="view" id="teach" hidden><div class="log" aria-live="polite"></div></div>
 <div class="view" id="ask" hidden><div class="log" aria-live="polite"></div></div>
+<div class="view" id="play" hidden></div>
 <div class="view" id="talk" hidden><div class="log" aria-live="polite"></div></div>
 <div id="bar" hidden><div id="pend" hidden><span></span><button id="pendx">그만두기</button></div><div id="tips"></div>
 <form id="f"><input id="msg" autocomplete="off" aria-label="메시지"><button class="go">보내기</button></form></div>
@@ -108,5 +109,5 @@ nav button[aria-selected=true]{border-color:var(--red);font-weight:600}
 <p id="where" style="font-size:14px;color:var(--mute)"></p>
 </div>
 </main><div id="toast" role="status" hidden><span></span><button>되돌리기</button></div>
-<script src="app.js"></script>
+<script src="chain-ui.js"></script><script src="app.js"></script>
 </body></html>

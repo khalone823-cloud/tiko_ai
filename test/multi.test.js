@@ -37,6 +37,9 @@ test('여럿이 가르치고, 권한을 지키고, 다시 켜도 기억한다', 
   const talk = b.last('say').m.id; b.send({ t: 'rub', id: talk }); await wait(80); assert.ok(!a.last('rubbed')); a.send({ t: 'rub', id: talk }); await b.until(m => m.t === 'rubbed' && m.id === talk, '채팅 지우기');
   // 질문 탭에서는 외우지 않고, 교육 탭에서 물으면 질문 탭으로 안내한다
   const n1 = a.got.filter(m => m.t === 'recs').length; await a.say('수달은 물고기야', 'ask'); assert.equal(a.got.filter(m => m.t === 'recs').length, n1); assert.match((await a.say('수달이 뭐야?', 'teach')).text, /질문 탭/); await wait(2500);
+  // 끝말잇기
+  a.send({ t: 'play', a: 'start', lv: 1 }); const g = await a.until(m => m.t === 'play', '끝말잇기'); assert.equal(g.s.log.length, 1); a.send({ t: 'play', a: 'word', w: '뷁뷁뷁' }); await wait(80); assert.match(a.last('play').s.msg, /시작해야 해/); assert.ok(!b.last('play'));
+  const { Words } = require('../server/chain'), W = new Words(require('../server/words.json')); a.send({ t: 'play', a: 'word', w: g.s.need.flatMap(h => W.by.get(h) || [])[0] }); await wait(80); assert.equal(a.last('play').s.score, 1); a.send({ t: 'play', a: 'quit' }); await b.until(m => m.t === 'rank' && m.rank[0].n === '별이' && m.rank[0].best === 1, '순위'); await wait(2000);
   // 쓰다듬기와 칭찬은 모두에게 보이고, 너무 빨리 누르면 한 번만 센다
   a.send({ t: 'love', k: 'pet' }); a.send({ t: 'love', k: 'pet' }); await b.until(m => m.t === 'love' && m.k === 'pet' && m.n === '별이', '쓰다듬기'); b.send({ t: 'love', k: 'praise' }); await a.until(m => m.t === 'love' && m.k === 'praise', '칭찬'); assert.deepEqual(a.last('love').love, [1, 1]);
   // 힘든 말에는 본인에게만 답한다
@@ -56,7 +59,7 @@ test('여럿이 가르치고, 권한을 지키고, 다시 켜도 기억한다', 
 });
 test('주소를 열면 웹사이트가 나온다', async () => {
   const s = await boot(fs.mkdtempSync(path.join(os.tmpdir(), 'tico-'))), get = p => fetch(`http://localhost:${s.port}${p}`), h = await (await get('/')).text(); assert.match(h, /<title>티코/); assert.ok(!h.includes('__URL__'));
-  for (const p of ['/app.js', '/tico-think.png', '/share.png', '/app.webmanifest', '/healthz']) assert.equal((await get(p)).status, 200, p); assert.equal((await get('/../server/index.js')).status, 404); await s.stop();
+  for (const p of ['/app.js', '/tico-think.png', '/share.png', '/chain-ui.js', '/app.webmanifest', '/healthz']) assert.equal((await get(p)).status, 200, p); assert.equal((await get('/../server/index.js')).status, 404); await s.stop();
 });
 test('서버 저장이 사라지면 여러 친구의 사본을 합쳐 되살린다', async () => {
   const s = await boot(fs.mkdtempSync(path.join(os.tmpdir(), 'tico-')), false), R = (id, text) => ({ id, k: 'fact', text, t: 5, by: '0123456789ab', n: '별이' });
