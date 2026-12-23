@@ -4,56 +4,54 @@ const $ = i => document.getElementById(i), el = (t, p = {}, ...c) => { const e =
 const get = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } }, put = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
 const rand = () => Array.from(crypto.getRandomValues(new Uint8Array(20)), b => b.toString(16).padStart(2, '0')).join('');
 let key = get('tico.key'); if (!key) put('tico.key', key = rand());
-let ws, want = null, S = null, tries = 0, timer, pend = null, friend = false, edit = null, tab = 'chat', lit = [], map = [];
-const recs = new Map(), CK = c => 'tico.room.' + c;
+let trying = '', gone = [], ws, want = false, S = null, tries = 0, timer, pend = null, friend = false, edit = null, tab = 'chat', lit = [], map = [];
+const recs = new Map(), CK = 'tico.brain';
 
 /* ---- 연결 ---- */
 const send = m => { if (ws?.readyState === 1) { ws.send(JSON.stringify(m)); return true; } toast('서버와 다시 연결하는 중이야. 잠깐만!'); return false; };
-function connect(first) {
+function connect() {
   clearTimeout(timer); if (ws) { ws.onclose = ws.onmessage = null; ws.close(); }
   $('work').textContent = tries ? '서버를 깨우는 중… 1분쯤 걸릴 수 있어.' : '들어가는 중…';
   const w = ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
-  w.onopen = () => { const c = want.t === 'join' && get(CK(want.code)); w.send(JSON.stringify({ ...want, name: $('name').value, key, ...(c && !c.durable ? { cache: c } : {}) })); };
+  w.onopen = () => { const c = get(CK); w.send(JSON.stringify({ t: 'join', name: $('name').value, key, admin: get('tico.admin', ''), ...(c && !c.durable ? { cache: c } : {}) })); };
   w.onmessage = e => { const m = JSON.parse(e.data); on[m.t]?.(m); };
   w.onclose = () => { if (!want) return; tries++; $('work').textContent = '연결이 끊겼어. 다시 들어가는 중…'; timer = setTimeout(connect, Math.min(10000, 700 * tries)); };
 }
-function enter(m) { $('err').textContent = ''; const n = $('name').value.trim(); if (!n) { $('err').textContent = '별명부터 적어 줘.'; return $('name').focus(); } put('tico.name', n); want = m; tries = 0; connect(); }
-function leave(text) { want = null; clearTimeout(timer); if (ws) { ws.onclose = null; ws.close(); } S = null; history.replaceState(null, '', location.pathname); recs.clear(); map = []; draw(); $('who').replaceChildren(); $('work').textContent = ''; $('nk').textContent = 0; $('sc').textContent = '–'; $('tico').classList.remove('think'); lobby(text); }
+function enter() { $('err').textContent = ''; const n = $('name').value.trim(); if (!n) { $('err').textContent = '별명부터 적어 줘.'; return $('name').focus(); } put('tico.name', n); want = true; tries = 0; connect(); }
+function leave(text) { want = false; clearTimeout(timer); if (ws) { ws.onclose = null; ws.close(); } S = null; recs.clear(); map = []; draw(); $('who').replaceChildren(); $('work').textContent = ''; $('nk').textContent = 0; $('sc').textContent = '–'; busyFace(false); lobby(text); }
 const on = {
   welcome(m) {
-    S = m; tries = 0; want = { t: 'join', code: m.code }; history.replaceState(null, '', '#' + m.code);
+    S = m; tries = 0; gone = m.gone;
     recs.clear(); for (const r of [...m.seeds.map(s => ({ ...s, seed: 1 })), ...m.recs]) recs.set(r.id, r);
     $('log').replaceChildren(); m.log.forEach(show); asks(m.asks); setPend(null); keep();
-    $('rn').textContent = m.name; $('copy').textContent = `${m.code} 초대하기`; $('roomline').hidden = false; $('lobby').hidden = true; document.querySelector('nav').hidden = false; $('wipe').hidden = m.host !== m.you;
-    $('where').textContent = m.durable ? '지식은 서버에 저장돼 있어.' : '서버가 다시 켜지면 지식이 지워질 수 있어. 그때는 교실에 왔던 친구의 브라우저에 남은 사본으로 되살려. 중요한 지식은 뇌 저장하기로 파일을 남겨 줘.';
-    if (!m.log.length) show({ who: 'tico', text: `안녕! 여기는 "${m.name}"이야.\n"고양이는 동물이야"처럼 말하면 외우고, 물어보면 배운 걸 이어서 생각해 대답할게. 친구를 부르려면 위의 초대하기를 눌러 줘.` });
-    go(tab); $('work').textContent = '';
+    $('roomline').hidden = false; $('lobby').hidden = true; document.querySelector('nav').hidden = false;
+    $('where').textContent = m.durable ? '지식은 서버에 저장돼 있어.' : '서버가 다시 켜지면 지식이 지워질 수 있어. 그때는 전에 왔던 친구의 브라우저에 남은 사본으로 되살려. 중요한 지식은 뇌 저장하기로 파일을 남겨 줘.';
+    if (!m.log.length) show({ who: 'tico', text: `안녕, 난 모두가 함께 가르치는 티코야!\n"고양이는 동물이야"처럼 말하면 외우고, 물어보면 배운 걸 이어서 생각해 대답할게.` });
+    go(tab); boss(); $('work').textContent = '';
   },
-  err(m) { if (m.gone) { try { localStorage.removeItem(CK(m.gone)); } catch {} } leave(m.text); },
+  err(m) { leave(m.text); },
+  admin() { S.admin = true; put('tico.admin', trying); boss(); toast('관리자로 확인했어. 이제 모든 지식을 고칠 수 있어.'); },
   bye(m) { leave(m.text); },
   say(m) { show(m.m); },
   acted(m) { document.querySelector(`.acts[data-id="${CSS.escape(m.id)}"]`)?.remove(); },
-  recs(m) { m.del.forEach(i => recs.delete(i)); m.set.forEach(r => recs.set(r.id, r)); keep(); if (tab === 'book') book(); },
+  recs(m) { m.del.forEach(i => { recs.delete(i); gone = [...gone.filter(x => x !== i), i].slice(-1000); }); m.set.forEach(r => { gone = gone.filter(x => x !== r.id); }); m.set.forEach(r => recs.set(r.id, r)); keep(); if (tab === 'book') book(); },
   asks(m) { asks(m.asks); },
-  people(m) { $('who').replaceChildren(...m.people.map(p => { const i = el('i'); i.style.background = color(p.id); return el('span', { className: p.on ? '' : 'off', title: p.on ? '지금 교실에 있어' : '지금은 없어' }, i, `${p.name || '친구'}${S && p.id === S.host ? ' (방장)' : ''} ${p.count}개`); })); },
-  brain(m) { $('tico').classList.toggle('think', m.think); if (m.think) $('work').textContent = '머릿속을 정리하는 중…'; else { $('work').textContent = '학습 끝! 물어봐.'; $('sc').textContent = m.score === null ? '–' : m.score + '%'; } if (m.map) { map = m.map; draw(); } },
+  people(m) { $('who').replaceChildren(...m.people.map(p => { const i = el('i'); i.style.background = color(p.id); return el('span', { className: p.on ? '' : 'off', title: p.on ? '지금 함께 있어' : '지금은 없어' }, i, `${p.name || '친구'}${p.admin ? ' (관리자)' : ''} ${p.count}개`); })); },
+  brain(m) { busyFace(m.think); if (m.think) $('work').textContent = '머릿속을 정리하는 중…'; else { $('work').textContent = '학습 끝! 물어봐.'; $('sc').textContent = m.score === null ? '–' : m.score + '%'; } if (m.map) { map = m.map; draw(); } },
   mood(m) { const c = $('tico').classList; c.remove('happy', 'huh'); void $('tico').getBoundingClientRect(); c.add(m.mood); glow(m.ids); },
   pend(m) { setPend(m.q); if (m.q) { go('chat'); setTo(false); $('msg').focus(); } },
   note(m) { toast(m.text, m.undo && (() => send({ t: 'undo' }))); },
 };
-let kt; function keep() { clearTimeout(kt); kt = setTimeout(() => { if (!S) return; const r = [...recs.values()].filter(x => !x.seed); put(CK(S.code), { name: S.name, host: S.host, durable: S.durable, at: Math.max(1, ...r.map(x => x.t)), recs: r, seen: Date.now() }); }, 500); }
+let bt,b0=0;function busyFace(on){const c=$('tico').classList;clearTimeout(bt);if(on){if(!c.contains('think')){b0=Date.now();c.add('think')}}else bt=setTimeout(()=>c.remove('think'),Math.max(0,1100-Date.now()+b0))}
+let kt; function keep() { clearTimeout(kt); kt = setTimeout(() => { if (!S) return; put(CK, { durable: S.durable, gone, recs: [...recs.values()].filter(x => !x.seed) }); }, 500); }
 
 /* ---- 입구 ---- */
-function lobby(text) {
-  for (const i of ['chat', 'teach', 'book', 'bar', 'roomline']) $(i).hidden = true; document.querySelector('nav').hidden = true; $('lobby').hidden = false; $('err').textContent = text || '';
-  const past = []; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith('tico.room.')) { const c = get(k); if (c) past.push([k.slice(10), c]); } } } catch {}
-  past.sort((a, b) => (b[1].seen || 0) - (a[1].seen || 0)); $('pastbox').hidden = !past.length;
-  $('past').replaceChildren(...past.slice(0, 8).map(([c, d]) => el('button', { type: 'button', textContent: `${d.name} (${c})`, onclick() { enter({ t: 'join', code: c }); } })));
-}
-$('jf').onsubmit = e => { e.preventDefault(); enter({ t: 'join', code: $('code').value.trim().toUpperCase() }); };
-$('cf').onsubmit = e => { e.preventDefault(); enter({ t: 'create', room: $('title').value }); };
+function lobby(text) { for (const i of ['chat', 'teach', 'book', 'bar', 'roomline']) $(i).hidden = true; document.querySelector('nav').hidden = true; $('lobby').hidden = false; $('err').textContent = text || ''; }
+$('jf').onsubmit = e => { e.preventDefault(); enter(); };
 $('out').onclick = () => leave();
-$('copy').onclick = async () => { const u = `${location.origin}/#${S.code}`; try { await navigator.clipboard.writeText(u); toast('초대 링크를 복사했어. 친구에게 보내 줘!'); } catch { toast(u); } };
+$('copy').onclick = async () => { const u = location.origin + '/'; try { await navigator.clipboard.writeText(u); toast('주소를 복사했어. 친구에게 보내 줘!'); } catch { toast(u); } };
+$('af').onsubmit = e => { e.preventDefault(); const v = $('akey').value; if (v && send({ t: 'admin', key: v })) { trying = v; $('akey').value = ''; } };
+function boss() { $('wipe').hidden = !S.admin; $('adm').hidden = S.admin; if (tab === 'book') book(); }
 
 /* ---- 구슬 ---- */
 const COL = ['#ec4a2f', '#1f9e8f', '#2f6fd6', '#ff8a1c', '#e8609a', '#7a4b2a', '#5aa832', '#12b5e5', '#8a8f98', '#b5179e'], NS = 'http://www.w3.org/2000/svg', nodes = new Map();
@@ -108,7 +106,7 @@ $('qaf').onsubmit = e => { e.preventDefault(); const q = $('qq').value.trim(), a
 let tt; function toast(t, undo) { $('toast').firstChild.textContent = t; const b = $('toast').lastChild; b.hidden = !undo; b.onclick = () => { $('toast').hidden = true; undo(); }; $('toast').hidden = false; clearTimeout(tt); tt = setTimeout(() => { $('toast').hidden = true; }, 7000); }
 function book() {
   const inp = $('list').querySelector('input'); if (edit && inp && inp === document.activeElement) return;
-  const q = $('find').value.trim().toLowerCase(), rows = known(true).filter(r => (line(r) + ' ' + (r.n || '')).toLowerCase().includes(q)).reverse(), host = S.host === S.you;
+  const q = $('find').value.trim().toLowerCase(), rows = known(true).filter(r => (line(r) + ' ' + (r.n || '')).toLowerCase().includes(q)).reverse(), host = S.admin;
   $('list').replaceChildren(...rows.slice(0, 200).map(r => {
     if (edit === r.id) { const i = el('input', { value: r.k === 'qa' ? `${r.q} | ${r.a}` : line(r) }); i.setAttribute('aria-label', '지식 고치기'); setTimeout(() => i.focus()); return el('li', {}, el('form', { style: 'display:flex;gap:6px;flex:1', onsubmit(e) { e.preventDefault(); if (send({ t: 'edit', id: r.id, text: i.value })) { edit = null; i.blur(); book(); } } }, i, el('button', { className: 'go', textContent: '저장' }))); }
     return el('li', {}, el('div', { className: 't' }, line(r), el('small', { textContent: r.seed ? '처음부터 넣어 둔 예시' : `${r.n || '친구'}, ${new Date(r.t).toLocaleDateString('ko')}` })), ...(host || !r.seed && r.by === S.you ? [el('button', { textContent: '고치기', onclick() { edit = r.id; book(); } }), el('button', { textContent: '잊기', onclick() { send({ t: 'del', id: r.id }); } })] : []));
@@ -123,5 +121,5 @@ function go(v) { tab = v; for (const x of ['chat', 'teach', 'book']) $(x).hidden
 document.querySelectorAll('nav button').forEach(b => { b.onclick = () => go(b.dataset.v); });
 
 $('name').value = get('tico.name', ''); lobby();
-const c0 = location.hash.slice(1).toUpperCase(); if (/^[2-9A-Z]{5}$/.test(c0)) { $('code').value = c0; if ($('name').value) enter({ t: 'join', code: c0 }); else $('name').focus(); }
+if ($('name').value) enter();
 }

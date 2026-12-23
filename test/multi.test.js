@@ -1,10 +1,11 @@
 'use strict';
 const test = require('node:test'), assert = require('node:assert/strict'), { spawn } = require('child_process'), fs = require('fs'), os = require('os'), path = require('path'), WebSocket = require('ws');
 const { personal } = require('../server/room');
+const kids = []; test.after(() => { for (const k of kids) k.kill('SIGKILL'); setTimeout(() => process.exit(), 200).unref(); });
 const wait = ms => new Promise(r => setTimeout(r, ms));
-async function boot(dir) {
-  const p = spawn(process.execPath, [path.join(__dirname, '../server/index.js')], { env: { ...process.env, PORT: '0', DATA_DIR: dir, DATABASE_URL: '' } });
-  const port = await new Promise((ok, no) => { p.stdout.on('data', d => { const m = String(d).match(/(\d+)번 포트/); if (m) ok(m[1]); }); p.stderr.on('data', d => no(new Error(String(d)))); });
+async function boot(dir, durable = true) {
+  const p = spawn(process.execPath, [path.join(__dirname, '../server/index.js')], { env: { ...process.env, PORT: '0', DATA_DIR: durable ? dir : '', TICO_TMP: dir, DATABASE_URL: '', ADMIN_KEY: 'open-sesame' } });
+  kids.push(p); const port = await new Promise((ok, no) => { p.stdout.on('data', d => { const m = String(d).match(/(\d+)번 포트/); if (m) ok(m[1]); }); p.stderr.on('data', d => no(new Error(String(d)))); });
   return { port, stop: () => new Promise(r => { p.on('exit', r); p.kill('SIGTERM'); }) };
 }
 function user(port, name, key = name.repeat(20).replace(/[^\w]/g, '') + Buffer.from(name).toString('hex').padEnd(20, '0')) {
@@ -22,8 +23,8 @@ test('나와 너를 이름으로 바꾼다', () => {
 });
 test('여럿이 가르치고, 권한을 지키고, 다시 켜도 기억한다', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tico-')); let s = await boot(dir);
-  const a = user(s.port, '별이'), w = await a.enter({ t: 'create', room: '실험반' }); assert.match(w.code, /^\w{5}$/);
-  const b = user(s.port, '민준'), wb = await b.enter({ t: 'join', code: w.code.toLowerCase() }); assert.equal(wb.name, '실험반');
+  const a = user(s.port, '별이'), w = await a.enter({ t: 'join' }), b = user(s.port, '민준'); await b.enter({ t: 'join' }); assert.equal(w.t, 'welcome'); assert.equal(w.admin, false);
+  assert.match((await user(s.port, '별이', 'z'.repeat(20)).enter({ t: 'join' })).text, /같은 별명/);
   assert.match((await a.say('고양이는 포유류야')).text, /외웠어/);
   const r = await b.say('고양이는 새끼를 낳아?'); assert.match(r.text, /응! 고양이는 새끼를 낳는다/); assert.equal(r.steps.length, 2);
   await a.say('내 이름은 김별이야'); assert.match((await b.say('별이의 이름이 뭐야?')).text, /김별이/);
@@ -33,18 +34,26 @@ test('여럿이 가르치고, 권한을 지키고, 다시 켜도 기억한다', 
   b.send({ t: 'act', id: q.id, i: act.i }); await wait(80); await b.say('탄소로 된 보석이야'); assert.equal(a.last('asks').asks.length, 0); assert.equal((await a.say('다이아몬드가 뭐야?')).text, '탄소로 된 보석이야');
   // 친구끼리 말에는 티코가 끼어들지 않는다
   assert.equal(await a.say('점심 뭐 먹지?', true), undefined);
-  // 남이 가르친 건 못 지운다 (방장은 가능)
-  assert.match((await b.say('고양이 잊어줘')).text, /친구나 방장만/); const id = a.got.find(m => m.t === 'recs' && m.set[0]?.text === '고양이는 포유류야').set[0].id;
+  // 남이 가르친 건 못 지운다 
+  assert.match((await b.say('고양이 잊어줘')).text, /친구나 관리자만/); const id = a.got.find(m => m.t === 'recs' && m.set[0]?.text === '고양이는 포유류야').set[0].id;
   b.send({ t: 'del', id }); b.send({ t: 'wipe' }); b.send({ t: 'edit', id, text: '고양이는 새야' }); await wait(100); assert.match((await a.say('고양이가 뭐야?')).text, /포유류/);
   // 의견이 다르면 되묻고, 다른 친구 지식은 마음대로 못 바꾼다
   await a.say('목성의 위성은 95개야'); const c = await b.say('목성의 위성은 7개야'); assert.match(c.text, /별이가/); assert.deepEqual(c.acts.map(x => x.l), ['예전 게 맞아', '둘 다 맞아']);
   // 이상한 입력에도 살아 있다
   for (const m of ['{', '[]', 'null', '{"t":"act","id":{},"i":"__proto__"}', '{"t":"edit"}', '{"t":"bulk","text":5}']) b.ws.send(m); await wait(2500);
   b.send({ t: 'bulk', text: '물은 100도에서 끓는다. 얼음은 차갑다.\n사과가 영어로 뭐야? | apple' }); await b.until(m => m.t === 'note' && /3개/.test(m.text), 'bulk'); assert.equal((await a.say('사과가 영어로 뭐야?')).text, 'apple');
-  await s.stop(); s = await boot(dir); const a2 = user(s.port, '별이'), w2 = await a2.enter({ t: 'join', code: w.code }); assert.equal(w2.host, w.you); assert.ok(w2.recs.length >= 7); assert.equal((await a2.say('다이아몬드가 뭐야?')).text, '탄소로 된 보석이야');
-  // 서버 저장이 사라져도 브라우저 사본으로 되살린다
-  const recs = w2.recs; await s.stop(); const s3 = await boot(fs.mkdtempSync(path.join(os.tmpdir(), 'tico-')));
-  const n = user(s3.port, '민준'); assert.ok((await n.enter({ t: 'join', code: w.code })).gone);
-  const old = recs.slice(0, 3), a3 = user(s3.port, '별이'), w3 = await a3.enter({ t: 'join', code: w.code, cache: { name: '실험반', host: w.you, at: old[2].t, recs: old } }); assert.equal(w3.recs.length, 3);
-  const b3 = user(s3.port, '민준'), w4 = await b3.enter({ t: 'join', code: w.code, cache: { name: '실험반', host: w.you, at: recs[recs.length - 1].t, recs } }); assert.ok(w4.recs.length > 3); await s3.stop();
+  // 관리자 열쇠
+  await wait(3000);   b.send({ t: 'admin', key: 'wrong' }); await b.until(m => m.t === 'note' && /맞지 않아/.test(m.text), '틀린 열쇠'); await wait(3000); b.send({ t: 'admin', key: 'open-sesame' }); await b.until(m => m.t === 'admin', '열쇠'); b.send({ t: 'del', id }); await b.until(m => m.t === 'recs' && m.del.includes(id), '관리자 삭제');
+  await s.stop(); s = await boot(dir); const a2 = user(s.port, '별이'), w2 = await a2.enter({ t: 'join' }); assert.ok(w2.recs.length >= 6); assert.ok(w2.gone.includes(id)); assert.equal((await a2.say('다이아몬드가 뭐야?')).text, '탄소로 된 보석이야');
+  const n0 = w2.recs.length, fake = user(s.port, '하늘'), wf = await fake.enter({ t: 'join', cache: { recs: [{ id: 'fake1', k: 'fact', text: '가짜는 진짜야', t: 1 }], gone: [] } }); assert.equal(wf.recs.length, n0); assert.ok(!wf.recs.some(r => r.id === 'fake1')); await s.stop();
+});
+test('주소를 열면 웹사이트가 나온다', async () => {
+  const s = await boot(fs.mkdtempSync(path.join(os.tmpdir(), 'tico-'))), get = p => fetch(`http://localhost:${s.port}${p}`), h = await (await get('/')).text(); assert.match(h, /<title>티코/); assert.ok(!h.includes('__URL__'));
+  for (const p of ['/app.js', '/tico-think.png', '/share.png', '/app.webmanifest', '/healthz']) assert.equal((await get(p)).status, 200, p); assert.equal((await get('/../server/index.js')).status, 404); await s.stop();
+});
+test('서버 저장이 사라지면 여러 친구의 사본을 합쳐 되살린다', async () => {
+  const s = await boot(fs.mkdtempSync(path.join(os.tmpdir(), 'tico-')), false), R = (id, text) => ({ id, k: 'fact', text, t: 5, by: '0123456789ab', n: '별이' });
+  const a = user(s.port, '별이'), w = await a.enter({ t: 'join', cache: { recs: [R('r1', '석영은 광물이야'), { id: 'r9', k: 'evil' }, null], gone: [] } }); assert.deepEqual(w.recs.map(r => r.id), ['r1']); assert.equal(w.durable, false);
+  const b = user(s.port, '민준'), v = await b.enter({ t: 'join', cache: { recs: [R('r1', '바꿔치기'), R('r2', '자수정은 석영이야'), R('r3', '지운 것')], gone: ['r1', 'r3'] } }); assert.deepEqual(v.recs.map(r => r.text), ['석영은 광물이야', '자수정은 석영이야']);
+  assert.match((await a.say('자수정은 광물이야?')).text, /응!/); await s.stop();
 });

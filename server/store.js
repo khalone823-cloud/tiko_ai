@@ -1,5 +1,5 @@
 'use strict';
-/* 방 저장: DATABASE_URL이 있으면 Postgres, 없으면 파일 */
+/* 티코의 기억 저장: DATABASE_URL이 있으면 Postgres, 없으면 파일 */
 const fs = require('fs/promises'), path = require('path');
 
 function fileStore(dir) {
@@ -25,4 +25,4 @@ function pgStore(url) {
     close: () => pool.end(),
   };
 }
-module.exports = () => process.env.DATABASE_URL ? pgStore(process.env.DATABASE_URL) : fileStore(process.env.DATA_DIR || path.join(__dirname, '..', 'data'));
+module.exports = () => process.env.DATABASE_URL ? pgStore(process.env.DATABASE_URL) : fileStore(process.env.DATA_DIR || process.env.TICO_TMP || path.join(__dirname, '..', 'data'));

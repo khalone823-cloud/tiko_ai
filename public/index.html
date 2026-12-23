@@ -1,8 +1,9 @@
 <!DOCTYPE html>
 <html lang="ko"><head><meta charset="utf-8">
-<title>티코 교실</title>
-<meta name="description" content="친구들과 같은 교실에서 함께 가르치는 작은 AI 티코">
-<link rel="icon" href="tico-happy.png">
+<title>티코</title>
+<meta name="description" content="모두가 함께 가르치는 작은 AI 티코">
+<link rel="icon" href="icon.png"><link rel="apple-touch-icon" href="icon.png"><link rel="manifest" href="app.webmanifest"><meta name="theme-color" content="#ffd23f">
+<meta property="og:title" content="티코"><meta property="og:description" content="모두가 함께 가르치는 하나뿐인 작은 AI"><meta property="og:type" content="website"><meta property="og:image" content="__URL__/share.png">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;600&family=Jua&display=swap">
 <style>
@@ -28,26 +29,26 @@ input,textarea{width:100%;min-height:46px;border:2px solid var(--line);border-ra
 #tico{flex:1 1 0;min-height:0;width:100%}
 #stat{display:flex;gap:28px;align-items:end;flex-wrap:wrap}#stat .big{font-size:32px}#stat span{display:block;font-size:14px}
 #work{min-height:24px;font-size:15px}
-.dot{transition:transform .9s cubic-bezier(.3,1.3,.5,1),opacity .3s}#roomline{display:flex;gap:8px;align-items:center;flex-wrap:wrap}#roomline button{background:var(--bg);min-height:36px;padding:4px 12px;font-size:14px}#rn{font-size:20px}
+.dot{transition:transform .9s cubic-bezier(.3,1.3,.5,1),opacity .3s}#roomline{display:flex;gap:8px;align-items:center;flex-wrap:wrap}#roomline button{background:var(--bg);min-height:36px;padding:4px 12px;font-size:14px}
 #who{display:flex;flex-wrap:wrap;gap:6px;max-height:112px;overflow:auto;font-size:14px}#who span{display:flex;align-items:center;gap:6px;background:var(--bg);border-radius:99px;padding:3px 11px;white-space:nowrap}#who i{width:11px;height:11px;border-radius:50%;border:1px solid #2b1a0e66}#who .off{opacity:.5}
 .dot circle{stroke:#2b1a0e;stroke-opacity:.35;stroke-width:1}.lit circle{stroke:#fff;stroke-opacity:1;stroke-width:4}
 #dots.dim .dot:not(.lit){opacity:.25}
-.face{transition:opacity .15s}#fhuh,.huh #fhappy{opacity:0}.huh #fhuh{opacity:1}
+.face{transition:opacity .15s}#fhuh,#fthink,.huh #fhappy,#tico.think #fhappy,#tico.think #fhuh{opacity:0}.huh #fhuh,#tico.think #fthink{opacity:1}
 .think #frame{stroke:#ec4a2f;animation:pulse .5s infinite alternate}@keyframes pulse{to{stroke-opacity:.3}}
 .happy #bot{animation:hop .45s 2}@keyframes hop{50%{transform:translateY(-12px)}}
-@media(max-width:759px){#stage{display:grid;grid-template-columns:136px minmax(0,1fr);padding:8px 16px;column-gap:14px;row-gap:2px;align-content:center}#tico{grid-row:1/5;height:158px}#stage h1{font-size:30px;align-self:end}#stage .sub{display:none}#stat{gap:20px}#stat .big{font-size:24px}#stat span{font-size:13px}#work{font-size:13px;min-height:20px}#who{grid-column:1/-1;flex-wrap:nowrap;padding-bottom:4px;scrollbar-width:none}#who span{flex:none}#rn{font-size:16px}#tico{height:150px}}
+@media(max-width:759px){#stage{display:grid;grid-template-columns:136px minmax(0,1fr);padding:8px 16px;column-gap:14px;row-gap:2px;align-content:center}#tico{grid-row:1/5;height:158px}#stage h1{font-size:30px;align-self:end}#stage .sub{display:none}#stat{gap:20px}#stat .big{font-size:24px}#stat span{font-size:13px}#work{font-size:13px;min-height:20px}#who{grid-column:1/-1;flex-wrap:nowrap;padding-bottom:4px;scrollbar-width:none}#who span{flex:none}#tico{height:150px}}
 </style>
 <section id="stage" aria-label="티코">
-<h1>티코</h1><p class="sub">친구들과 함께 가르치는 작은 AI. 구슬 색은 가르쳐 준 친구 색이야.</p>
-<div id="roomline" hidden><b class="big" id="rn"></b><button id="copy" title="초대 링크 복사"></button><button id="out">나가기</button></div>
+<h1>티코</h1><p class="sub">모두가 함께 가르치는 하나뿐인 작은 AI. 구슬 색은 가르쳐 준 친구 색이야.</p>
+<div id="roomline" hidden><button id="copy">친구 초대하기</button><button id="out">나가기</button></div>
 <svg id="tico" viewBox="0 0 360 360" role="img" aria-label="검은 머리에 빨간 목도리를 한 티코. 둘레에 지식 구슬이 떠 있다">
 <defs><clipPath id="cut"><rect x="68" y="68" width="224" height="224" rx="36"/></clipPath></defs>
 <g id="dots"></g>
 <g id="bot"><rect x="68" y="68" width="224" height="224" rx="36" fill="#fff6d8"/>
-<g clip-path="url(#cut)"><image id="fhappy" class="face" href="tico-happy.png" x="76" y="77" width="208" height="208"/><image id="fhuh" class="face" href="tico-huh.png" x="68" y="68" width="224" height="224"/></g>
+<g clip-path="url(#cut)"><image id="fhappy" class="face" href="tico-happy.png" x="76" y="77" width="208" height="208"/><image id="fhuh" class="face" href="tico-huh.png" x="68" y="68" width="224" height="224"/><image id="fthink" class="face" href="tico-think.png" x="68" y="68" width="224" height="224"/></g>
 <rect id="frame" x="68" y="68" width="224" height="224" rx="36" fill="none" stroke="#241313" stroke-width="5"/></g></svg>
 <div id="stat"><div><b class="big" id="nk">0</b><span>배운 지식</span></div><div title="단어를 빼고 섞은 질문으로 신경망이 맞는 지식을 찾은 비율"><b class="big" id="sc">–</b><span>바꿔 물어도 맞힌 비율</span></div></div>
-<p id="work" role="status"></p><div id="who" aria-label="교실 친구들"></div>
+<p id="work" role="status"></p><div id="who" aria-label="함께 가르치는 친구들"></div>
 </section>
 <style>
 #panel{display:flex;flex-direction:column;height:100%}
@@ -62,15 +63,12 @@ nav{display:flex;gap:4px;padding:12px 20px 0;border-bottom:2px solid var(--line)
 @media(max-width:759px){nav,.view,#bar{padding-left:16px;padding-right:16px}nav button{padding:8px 10px}}
 </style>
 <style>
-#lobby form{display:grid;gap:10px;justify-items:start;max-width:440px}#lobby label{width:100%}#lobby label input{margin-top:4px}#code{text-transform:uppercase;letter-spacing:.12em}#err{color:var(--red);font-weight:600;min-height:24px}#past{display:flex;flex-wrap:wrap;gap:8px}
+#lobby form{display:grid;gap:10px;justify-items:start;max-width:440px}#lobby label{width:100%}#lobby label input{margin-top:4px}#err{color:var(--red);font-weight:600;min-height:24px}
 .m .by{font-size:13px;color:var(--mute);margin:0 0 2px}.m.pal{background:none;border:2px solid var(--line)}.m.me.fr{background:none;color:inherit;border:2px solid var(--ink)}.asks{list-style:none;margin:0;padding:0}.asks li{display:flex;gap:8px;align-items:center;border-bottom:1px solid var(--line);padding:6px 0}.asks span{flex:1}
 </style>
 <main id="panel">
 <div class="view" id="lobby">
-<section><h2>누구야?</h2><form onsubmit="return false"><label>별명<input id="name" maxlength="10" autocomplete="nickname" placeholder="예: 별이"></label></form><p id="err" role="alert"></p></section>
-<section><h2>교실에 들어가기</h2><form id="jf"><label>교실 번호<input id="code" maxlength="5" autocomplete="off" autocapitalize="characters" placeholder="다섯 글자"></label><button class="go">들어가기</button></form></section>
-<section id="pastbox" hidden><h2>전에 갔던 교실</h2><div id="past"></div></section>
-<section><h2>새 교실 만들기</h2><form id="cf"><label>교실 이름<input id="title" maxlength="20" autocomplete="off" placeholder="예: 광물 연구반"></label><button class="go">만들기</button></form></section>
+<section><h2>누구야?</h2><p>여기 티코는 하나뿐이야. 누가 가르치든 모두의 티코가 똑똑해져.</p><form id="jf"><label>별명<input id="name" maxlength="10" autocomplete="nickname" placeholder="예: 별이"></label><button class="go">티코 만나기</button></form><p id="err" role="alert"></p></section>
 </div>
 <nav role="tablist" hidden><button role="tab" data-v="chat" aria-selected="true">대화</button><button role="tab" data-v="teach" aria-selected="false">한꺼번에 가르치기</button><button role="tab" data-v="book" aria-selected="false">지식장</button></nav>
 <div class="view" id="chat" hidden><div id="log" aria-live="polite"></div></div>
@@ -94,6 +92,7 @@ nav{display:flex;gap:4px;padding:12px 20px 0;border-bottom:2px solid var(--line)
 <div class="view" id="book" hidden>
 <h2>지식장</h2><input id="find" type="search" placeholder="지식 찾기" aria-label="지식 찾기"><ul id="list"></ul><p id="more"></p>
 <div class="row"><button id="exp">뇌 저장하기</button><button id="wipe">모두 잊게 하기</button></div>
+<details id="adm" style="margin-top:14px"><summary style="cursor:pointer;min-height:44px;padding:10px 0">관리자</summary><form id="af" class="row"><input id="akey" type="password" autocomplete="off" aria-label="관리자 열쇠" placeholder="관리자 열쇠" style="flex:1"><button>확인</button></form></details>
 <p id="where" style="font-size:14px;color:var(--mute)"></p>
 </div>
 </main><div id="toast" role="status" hidden><span></span><button>되돌리기</button></div>
