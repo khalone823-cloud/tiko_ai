@@ -92,6 +92,7 @@ function structure(T, q, ctx) {
   if ((m = b.match(/^(\S+?)(?:은|는|의)? (\S+?)(은|는|이|가)? (뭐야|얼마야|몇이야|누구야|어디야|몇 .+|얼마나 .+)$/)) && !known(`${m[1]} ${m[2]}`) && !/의 /.test(b)) { const k = `${m[1]}의 ${m[2]}`; if (known(k)) return { q: `${eun(k)} ${m[4]}?` }; }
   // 타조는 새인데 날 수 있어? → 타조는 날 수 있어?
   if (m = b.match(/^(\S+?)(은|는) .*?(?:인데|는데|은데|지만)(?: 왜)? (.+)$/)) if (known(m[1])) { const x = `${m[1]}${m[2]} ${/데 왜 |지만 왜 /.test(b) ? '왜 ' : ''}${m[3]}?`; return structure(T, x, ctx) || { q: x }; }
+  if ((m = b.match(/^(.+?)(?:은|는|이|가|을|를)? 영어로 (?:뭐|뭔|무엇|어떻게)/)) && known(`${m[1]}의 영어 이름`)) return { q: `${m[1]}의 영어 이름은 뭐야?` };
   // 뭘로 되어 있어? / 어느 나라 수도야?
   if (m = b.match(/^(.+?)(?:은|는|이|가) (?:뭘로|무엇으로|뭐로|뭐로부터|무슨 재료로) /)) for (const it of T.about(T.key(m[1]))) if (/(으로|로) (되|돼|된|만들|만든|이루)/.test(it.f.p)) return { q, r: T.reply(speak(it.text), [it]) };
   if (m = b.match(/^(.+?)(?:은|는|이|가) (?:어느|무슨|어떤|어디) ?(?:나라|도시|곳)?의? ?(\S+?)(?:이야|야|이지|지|이니|니)$/)) { const k = T.key(m[1]); for (const it of T.items) if (it.f?.cop && !it.f.neg && it.f.s.endsWith(`의 ${m[2]}`) && it.f.vals.some(v => T.key(v) === k)) return { q, r: T.reply(speak(it.text), [it], { list: true }) }; }
@@ -142,10 +143,10 @@ function structure(T, q, ctx) {
 const DIFFER = /비교|차이|달라|닮|비슷/;
 
 /* ---------- 이어지는 말 ---------- */
-const PRON = /^((?:그럼|그러면|근데|그런데|그리고) )?(그건|그거는|그거|그것은|그게|그것이|걔는|걔|걔가|쟤는|얘는|얘가|얘|그 (?:동물|사람|나라|돌|광물|새|말|낱말|행성|음식|곳|꽃|나무)(?:은|는|이|가)?|거기는?|거긴|그곳은)(?=\s|$|[?])/;
+const PRON = /^((?:그럼|그러면|근데|그런데|그리고) )?(그는|그가|그녀는|그녀가|그건|그거는|그거|그것은|그게|그것이|걔는|걔|걔가|쟤는|얘는|얘가|얘|그 (?:동물|사람|나라|돌|광물|새|말|낱말|행성|음식|곳|꽃|나무)(?:은|는|이|가)?|거기는?|거긴|그곳은)(?=\s|$|[?])/;
 function follow(T, t, c) {                            // 앞 이야기(c)를 보고 빠진 말을 채운다
   const b = bare(t), full = x => x + (/\?/.test(t) || !/[?]$/.test(x) ? '?' : ''); if (!c || !c.s) return null; let m;
-  if ((m = b.match(PRON)) && !(m[2] === '그게' && /^그게 (뭐|무슨)/.test(b))) { const js = /(게|가|이)$/.test(m[2]) && !/^(그건|거긴)/.test(m[2]) ? jo(c.s, '이', '가') : /(은|는|건|긴)$/.test(m[2]) ? eun(c.s) : c.s, rest = b.slice(m[0].length); return rest.trim() ? full(js + rest) : null; }
+  if ((m = b.match(PRON)) && !(m[2] === '그게' && /^그게 (뭐|무슨)/.test(b))) { const js = m[2] === '그가' ? jo(c.s, '이', '가') : /(게|가|이)$/.test(m[2]) && !/^(그건|거긴)/.test(m[2]) ? jo(c.s, '이', '가') : /(은|는|건|긴)$/.test(m[2]) ? eun(c.s) : c.s, rest = b.slice(m[0].length); return rest.trim() ? full(js + rest) : null; }
   const lead = b.replace(/^(그럼|그러면|근데|그런데|그리고) /, '');
   if ((m = lead.match(/^(\S+(?: \S+)?)(은|는)$/)) && c.f && T.key(m[1]) !== T.key(c.s)) { const at = c.f.s.match(/^(.+?)의 (.+)$/); const tries = [at && `${m[1]}의 ${eun(at[2])} ${c.f.p}`, `${eun(m[1])} ${c.f.p}`].filter(Boolean); for (const x of tries) if (T.ask(x + '?').type === 'answer') return x + '?'; if (c.f.p) return tries[0] + '?'; }
   if (!parse(lead) && !V.subjects(T, lead.split(' ')[0]).length && /^(어디|언제|뭘|무엇을|어떻게|몇|왜 \S|얼마나)/.test(lead)) return full(`${eun(c.s)} ${lead}`);
@@ -153,7 +154,7 @@ function follow(T, t, c) {                            // 앞 이야기(c)를 보
   return null;
 }
 function about(T, t, c, e) {                          // "왜?", "어떻게 알았어?", "누가 가르쳐 줬어?"
-  const b = bare(t).replace(/^(그럼|근데|그런데|그걸|그거|그건) /, ''), its = (c?.used || []).map(i => T.items.find(x => x.id === i)).filter(Boolean), who = /누가.*(가르|알려)|누구한테|어디서 ?(배|들|알)|출처/, why = /^(왜|왜 ?그래|왜 ?그런 ?거야|왜 ?그렇게.*|어떻게 ?(알|아).*|진짜|정말|진짜야|정말이야|확실해|근거.*|이유.*|왜요|어째서)$/;
+  const b = bare(t).replace(/^(그럼|근데|그런데|그걸|그거|그건) /, ''), its = (c?.used || []).map(i => T.items.find(x => x.id === i) || T.lineOf?.(i)).filter(Boolean), who = /누가.*(가르|알려)|누구한테|어디서 ?(배|들|알)|출처/, why = /^(왜|왜 ?그래|왜 ?그런 ?거야|왜 ?그렇게.*|어떻게 ?(알|아).*|진짜|정말|진짜야|정말이야|확실해|근거.*|이유.*|왜요|어째서)$/;
   const W = who.test(b), Y = why.test(b); if (!W && !Y || !its.length) return null; const by = i => e.who(i.rec) || null, src = uniq(its.map(i => by(i) || '')), names = src.filter(Boolean);
   const from = names.length ? `${names.join(', ')}${e.solo ? '가' : jo(names[names.length - 1], '이', '가').slice(names[names.length - 1].length)} 가르쳐 줬어` : '처음부터 알던 기본 상식이야'; if (W) return { say: names.length ? `그건 ${from}!${src.includes('') ? ' 나머지는 처음부터 알던 상식이야.' : ''}` : `그건 ${from}.`, used: c.used };
   const S = its.map(i => `"${i.k === 'qa' ? i.a : speak(i.text)}"`); if (its.length > 1 && !c.list) return { say: `${S.slice(0, 3).join(', ')}라고 배웠거든. 그걸 이어서 생각한 거야!`, used: c.used }; return { say: `${S[0]}라고 배웠어. ${/^왜|이유|어째서/.test(b) ? '왜 그런지까지는 아직 몰라. 아는 게 있으면 알려 줘!' : `${from}. 혹시 틀렸으면 고쳐 줘!`}`, used: c.used };
@@ -193,7 +194,7 @@ function parts(T, text) {
   const L = S.flatMap(s => out.map(p => `${eun(s)} ${p}`)); return L.every(x => parse(x)) ? L : null;
 }
 /* 일상에서 흔히 쓰는 낱말: 비슷한 다른 말로 잘못 고치지 않는다 */
-const COMMON = new Set('거기 여기 저기 그거 이거 저거 그건 이건 걔 얘 쟤 그곳 이곳 비교해줘 설명해줘 알려줘 말해줘 영어 한국어 일본어 중국어 외국어 말 글 문장 이름 나이 생일 친구 엄마 아빠 언니 오빠 누나 형 동생 할머니 할아버지 선생님 가족 학교 집 방 밥 물 잠 꿈 돈 약 병 병원 회사 숙제 공부 시험 점수 선물 노래 음악 그림 사진 영상 게임 영화 책 뉴스 날씨 주식 주가 가격 로또 번호 비밀번호 주소 시간 오늘 내일 어제 모레 주말 아침 점심 저녁 기분 마음 감정 생각 기억 거짓말 실수 인터넷 검색 구글 네이버 유튜브 대답 질문 이야기 비교 차이 이유 방법 뜻 종류 예시 크기 무게 색 모양 맛 냄새 소리 숫자 계산 나라 수도 도시 사람 남자 여자 아이 어른 머리 눈 코 입 귀 손 발 배 신발 옷 가방 전화 컴퓨터 로봇 프로그램 개발 성능 기능 취미 특기 소원'.split(' '));
+const COMMON = new Set('시 소설 요약 줄거리 주인공 등장인물 결말 느낌 분위기 내용 본문 문단 제목 거기 여기 저기 그거 이거 저거 그건 이건 걔 얘 쟤 그곳 이곳 비교해줘 설명해줘 알려줘 말해줘 영어 한국어 일본어 중국어 외국어 말 글 문장 이름 나이 생일 친구 엄마 아빠 언니 오빠 누나 형 동생 할머니 할아버지 선생님 가족 학교 집 방 밥 물 잠 꿈 돈 약 병 병원 회사 숙제 공부 시험 점수 선물 노래 음악 그림 사진 영상 게임 영화 책 뉴스 날씨 주식 주가 가격 로또 번호 비밀번호 주소 시간 오늘 내일 어제 모레 주말 아침 점심 저녁 기분 마음 감정 생각 기억 거짓말 실수 인터넷 검색 구글 네이버 유튜브 대답 질문 이야기 비교 차이 이유 방법 뜻 종류 예시 크기 무게 색 모양 맛 냄새 소리 숫자 계산 나라 수도 도시 사람 남자 여자 아이 어른 머리 눈 코 입 귀 손 발 배 신발 옷 가방 전화 컴퓨터 로봇 프로그램 개발 성능 기능 취미 특기 소원'.split(' '));
 const common = w => COMMON.has(w) || COMMON.has(split(w)[0]);
-const out = { think, common, parts, members, singles, structure, NUMW }; if (node) module.exports = out; else root.TicoMind = out;
+const out = { plain, LOST, think, common, parts, members, singles, structure, NUMW }; if (node) module.exports = out; else root.TicoMind = out;
 })(globalThis);

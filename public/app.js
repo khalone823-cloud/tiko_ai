@@ -46,7 +46,7 @@ const on = {
   recs(m) { m.del.forEach(i => { recs.delete(i); gone = [...gone.filter(x => x !== i), i].slice(-1000); }); m.set.forEach(r => { gone = gone.filter(x => x !== r.id); }); m.set.forEach(r => recs.set(r.id, r)); keep(); if (tab === 'book') book(); },
   asks(m) { asks(m.asks); },
   people(m) { $('who').replaceChildren(...m.people.map(p => { const i = el('i'); i.style.background = color(p.id); return el('span', { className: p.on ? '' : 'off', title: p.on ? '지금 함께 있어' : '지금은 없어' }, i, `${p.name || '친구'}${p.admin ? ' (관리자)' : ''} ${p.count}개`); })); },
-  brain(m) { busyFace(m.think); if (m.think) $('work').textContent = '머릿속을 정리하는 중…'; else { $('work').textContent = '학습 끝! 물어봐.'; $('sc').textContent = m.score === null ? '–' : m.score + '%'; } if (m.map) { map = m.map; draw(); } },
+  brain(m) { if (m.n !== undefined) total = m.n; busyFace(m.think); if (m.think) $('work').textContent = '머릿속을 정리하는 중…'; else { $('work').textContent = '학습 끝! 물어봐.'; $('sc').textContent = m.score === null ? '–' : m.score + '%'; } if (m.map) { map = m.map; draw(); } },
   mood(m) { const c = $('tico').classList; c.remove('happy', 'huh'); void $('tico').getBoundingClientRect(); c.add(m.mood); glow(m.ids); },
   pend(m) { setPend(m.q); if (m.q) { panel = false; go('teach'); $('msg').focus(); } },
   note(m) { toast(m.text, m.undo && (() => send({ t: 'undo' }))); },
@@ -83,7 +83,7 @@ function care(k) { send({ t: 'love', k }); }
 /* ---- 구슬 ---- */
 const COL = ['#ec4a2f', '#1f9e8f', '#2f6fd6', '#ff8a1c', '#e8609a', '#7a4b2a', '#5aa832', '#12b5e5', '#8a8f98', '#b5179e'], NS = 'http://www.w3.org/2000/svg', nodes = new Map();
 const color = id => id ? COL[parseInt(id.slice(0, 6), 16) % COL.length] : '#fff6d8';
-const line = r => r.k === 'qa' ? `${r.q} → ${r.a}` : r.k === 'alias' ? `${r.a} = ${r.b}` : r.text;
+let total; const line = r => r.k === 'doc' ? r.title : r.k === 'qa' ? `${r.q} → ${r.a}` : r.k === 'alias' ? `${r.a} = ${r.b}` : r.text;
 function draw() {
   const M = map, R = Math.max(4, Math.min(12, 115 / Math.sqrt(M.length || 1))), P = M.map(([, a, b], i) => { let x = a, y = b, c = Math.max(Math.abs(x), Math.abs(y)); if (c < .02) { x = Math.sin(i); y = Math.cos(i); c = 1; } const h = 128 + Math.min(1, c) * 38, q = Math.max(Math.abs(x), Math.abs(y)); return [x / q * h, y / q * h]; });
   const lo = 117 + R, hi = 178 - R;
@@ -96,14 +96,14 @@ function draw() {
     let g = nodes.get(id); if (!g) { g = document.createElementNS(NS, 'g'); g.setAttribute('class', 'dot'); g.append(document.createElementNS(NS, 'title'), document.createElementNS(NS, 'circle')); g.style.transform = 'translate(180px,180px)'; nodes.set(id, g); $('dots').append(g); g.getBoundingClientRect(); }
     const r = recs.get(id); g.firstChild.textContent = r ? line(r) + (r.n ? ` (${r.n})` : '') : ''; g.lastChild.setAttribute('r', R); g.lastChild.setAttribute('fill', color(r?.by)); g.style.transform = `translate(${(180 + P[i][0]).toFixed(1)}px,${(180 + P[i][1]).toFixed(1)}px)`;
   });
-  $('nk').textContent = known().length; glow(lit);
+  $('nk').textContent = total ?? known().length; glow(lit);
 }
-function known(all) { const hid = new Set([...recs.values()].filter(r => r.k === 'hide').map(r => r.ref)); return [...recs.values()].filter(r => (r.k === 'fact' || r.k === 'qa' || all && r.k === 'alias') && !hid.has(r.id) && !(r.seed && hid.has('*'))); }
+function known(all) { const hid = new Set([...recs.values()].filter(r => r.k === 'hide').map(r => r.ref)); return [...recs.values()].filter(r => (r.k === 'fact' || r.k === 'qa' || all && (r.k === 'alias' || r.k === 'doc' && !r.i)) && !hid.has(r.id) && !(r.seed && hid.has('*'))); }
 function glow(ids) { lit = ids; $('dots').classList.toggle('dim', lit.some(i => nodes.has(i))); for (const [id, g] of nodes) g.classList.toggle('lit', lit.includes(id)); }
 
 /* ---- 대화: 교육 · 질문 · 채팅 ---- */
 const TAB = {
-  teach: { hint: () => pend ? '답을 적어 줘' : '예: 고양이는 동물이야', none: '티코에게 새로운 걸 가르쳐 줘!\n"고양이는 동물이야"처럼 말하면 바로 외워.' },
+  teach: { hint: () => pend ? '답을 적어 줘' : '예: 고양이는 동물이야', none: '티코에게 새로운 걸 가르쳐 줘!\n"고양이는 동물이야"처럼 말하면 바로 외워.\n소설, 시, 백과 글을 통째로 붙여넣어도 알아서 읽어.' },
   ask: { hint: () => '무엇이든 물어봐', none: '티코에게 물어봐!\n배운 걸 이어서 생각하고, 이야기도 지어 줘.', tips: ['너는 누구야?', '바다에 사는 동물은 뭐야?', '고래는 왜 새끼를 낳아?', '고래랑 상어는 포유류야?', '인공지능이 뭐야?', '12 곱하기 7은?', '고래 이야기 지어줘', '석영에 대해 글 써줘', '고양이랑 강아지 비교해줘', '뭐 알아?', '심심해'] },
   play: { game: true, hint: () => '이을 낱말' },
   talk: { hint: () => '친구들에게 말하기', none: '친구들끼리 이야기하는 곳이야.\n여기서 한 말은 티코가 배우지 않아.' },
@@ -136,7 +136,10 @@ function bar() {                                      // 아래 입력칸을 지
   const btn = (t, f, on) => { const b = el('button', { type: 'button', textContent: t, onclick: f }); if (on !== undefined) b.setAttribute('aria-pressed', on); return b; };
   $('tips').replaceChildren(...(tab === 'teach' ? [btn(panel ? '교육 대화로 돌아가기' : `글·파일로 가르치기${nask ? ` / 궁금한 것 ${nask}개` : ''}`, () => { panel = !panel; go('teach'); }, panel)] : (T.tips || []).map(t => btn(t, () => send({ t: 'say', ch: tab, text: t }))))); $('tips').hidden = !$('tips').children.length;
 }
-$('f').onsubmit = e => { e.preventDefault(); const text = $('msg').value; if (panel) { panel = false; go('teach'); } if (tab === 'play') { if (text.trim() && send({ t: 'play', a: 'word', w: text })) $('msg').value = ''; return $('msg').focus(); } if (text.trim() && send({ t: 'say', text, ch: tab })) $('msg').value = ''; $('msg').focus(); };
+/* 입력칸: 여러 줄도 그대로 붙여넣고, Enter로 보내기 (Shift+Enter는 줄바꿈) */
+function grow() { const m = $('msg'); m.style.height = 'auto'; m.style.height = Math.min(150, m.scrollHeight + 4) + 'px'; }
+$('msg').oninput = grow; $('msg').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('f').requestSubmit(); } };
+$('f').onsubmit = e => { e.preventDefault(); const text = $('msg').value; if (text.length > 100000) return toast('글이 너무 길어. 10만 자보다 짧게 나눠 줘.'); setTimeout(grow); if (panel) { panel = false; go('teach'); } if (tab === 'play') { if (text.trim() && send({ t: 'play', a: 'word', w: text })) $('msg').value = ''; return $('msg').focus(); } if (text.trim() && send({ t: 'say', text, ch: tab })) $('msg').value = ''; $('msg').focus(); };
 $('pendx').onclick = () => send({ t: 'cancel' });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && unread[tab]) { unread[tab] = 0; badge(); } });
 
@@ -159,7 +162,8 @@ function book() {
   const q = $('find').value.trim().toLowerCase(), rows = known(true).filter(r => (line(r) + ' ' + (r.n || '')).toLowerCase().includes(q)).reverse(), host = S.admin;
   $('list').replaceChildren(...rows.slice(0, 200).map(r => {
     if (edit === r.id) { const i = el('input', { value: r.k === 'qa' ? `${r.q} | ${r.a}` : line(r) }); i.setAttribute('aria-label', '지식 고치기'); setTimeout(() => i.focus()); return el('li', {}, el('form', { style: 'display:flex;gap:6px;flex:1', onsubmit(e) { e.preventDefault(); if (send({ t: 'edit', id: r.id, text: i.value })) { edit = null; i.blur(); book(); } } }, i, el('button', { className: 'go', textContent: '저장' }))); }
-    return el('li', {}, el('div', { className: 't' }, line(r), el('small', { textContent: r.seed ? '처음부터 알던 기본 상식' : `${r.n || '친구'}, ${new Date(r.t).toLocaleDateString('ko')}` })), ...(host || !r.seed && r.by === S.you ? [el('button', { textContent: '고치기', onclick() { edit = r.id; book(); } }), el('button', { textContent: '잊기', onclick() { send({ t: 'del', id: r.id }); } })] : []));
+    const doc = r.k === 'doc' && [...recs.values()].filter(x => x.k === 'doc' && x.g === r.g).sort((a, b) => a.i - b.i).map(x => x.text).join('');
+    return el('li', {}, el('div', { className: 't' }, doc ? el('details', {}, el('summary', { textContent: `"${r.title}" (읽은 글, ${doc.length.toLocaleString('ko')}자)` }), el('pre', { textContent: doc })) : line(r), el('small', { textContent: r.seed ? '처음부터 알던 기본 상식' : `${r.n || '친구'}, ${new Date(r.t).toLocaleDateString('ko')}` })), ...(host || !r.seed && r.by === S.you ? [...(doc ? [] : [el('button', { textContent: '고치기', onclick() { edit = r.id; book(); } })]), el('button', { textContent: '잊기', onclick() { send({ t: 'del', id: r.id }); } })] : []));
   }));
   $('more').textContent = !rows.length ? (q ? '찾는 지식이 없어.' : '머릿속이 비었어. 대화에서 하나 가르쳐 줘.') : rows.length > 200 ? `${rows.length}개 중 200개만 보여 줘. 찾기를 써 봐.` : '';
 }
@@ -168,7 +172,7 @@ $('exp').onclick = () => { const u = URL.createObjectURL(new Blob([JSON.stringif
 let sure; $('wipe').onclick = () => { if (!sure) { $('wipe').textContent = '정말? 한 번 더 누르면 모두 잊어'; sure = setTimeout(() => { sure = 0; $('wipe').textContent = '모두 잊게 하기'; }, 4000); return; } clearTimeout(sure); sure = 0; $('wipe').textContent = '모두 잊게 하기'; send({ t: 'wipe' }); };
 
 function go(v) {
-  if (!TAB[v] && v !== 'book') v = 'teach'; if (TAB[tab]) draft[tab] = $('msg').value; const moved = v !== tab; tab = v; put('tico.tab', v); if (moved && TAB[v]) $('msg').value = draft[v] || '';
+  if (!TAB[v] && v !== 'book') v = 'teach'; if (TAB[tab]) draft[tab] = $('msg').value; const moved = v !== tab; tab = v; put('tico.tab', v); if (moved && TAB[v]) { $('msg').value = draft[v] || ''; setTimeout(grow); }
   const see = v === 'teach' && panel ? 'lesson' : v; for (const x of ['teach', 'ask', 'play', 'talk', 'lesson', 'book']) $(x).hidden = x !== see;
   document.querySelectorAll('nav button').forEach(b => b.setAttribute('aria-selected', b.dataset.v === v)); if (v in unread) { unread[v] = 0; badge(); } bar(); if (v === 'book') { edit = null; book(); } else if (see !== 'lesson' && see !== 'play') $(see).scrollTop = 1e9;
 }

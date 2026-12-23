@@ -84,19 +84,19 @@ nav button[aria-selected=true]{border-color:var(--red);font-weight:600}
 <div class="view" id="play" hidden></div>
 <div class="view" id="talk" hidden><div class="log" aria-live="polite"></div></div>
 <div id="bar" hidden><div id="pend" hidden><span></span><button id="pendx">그만두기</button></div><div id="tips"></div>
-<form id="f"><input id="msg" autocomplete="off" aria-label="메시지"><button class="go">보내기</button></form></div>
-<style>#msg{flex:1}
+<form id="f"><textarea id="msg" rows="1" autocomplete="off" aria-label="메시지"></textarea><button class="go">보내기</button></form></div>
+<style>#f{align-items:flex-end}#msg{flex:1;resize:none;max-height:150px;line-height:1.45;overflow-y:auto}
 .view h2{font-size:25px;margin-bottom:8px}.view section{max-width:680px;margin-bottom:34px}.view section>p{margin:0 0 12px;color:var(--mute)}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}.qa{display:grid;gap:8px}
 #prev{margin:10px 0 0;padding:0;list-style:none;font-size:15px}#prev li{padding:5px 0;border-bottom:1px solid var(--line)}
-#list{list-style:none;margin:14px 0;padding:0}#list li{display:flex;gap:6px;align-items:center;border-bottom:1px solid var(--line);padding:6px 0}#list .t{flex:1}#list small{color:var(--mute);display:block}#list button{padding:6px 11px;font-size:14px;flex:none}
+#list{list-style:none;margin:14px 0;padding:0}#list li{display:flex;gap:6px;align-items:center;border-bottom:1px solid var(--line);padding:6px 0}#list .t{flex:1}#list pre{font:inherit;font-size:14px;white-space:pre-wrap;max-height:320px;overflow:auto;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:8px 0 4px}#list summary{cursor:pointer}#list small{color:var(--mute);display:block}#list button{padding:6px 11px;font-size:14px;flex:none}
 
 .dots p{animation:pulse2 .7s infinite alternate}@keyframes pulse2{to{opacity:.35}}
 #toast{position:fixed;left:50%;bottom:92px;transform:translateX(-50%);background:var(--ink);color:var(--bg);border-radius:14px;padding:8px 10px 8px 18px;display:flex;gap:12px;align-items:center;max-width:92vw;z-index:5}#toast button{background:var(--bg);color:var(--ink)}
 </style>
 <div class="view" id="lesson" hidden>
 <section id="askbox"><h2>티코가 궁금해하는 것</h2><p id="askp"></p><ul class="asks" id="asks"></ul></section>
-<section><h2>글로 가르치기</h2><p>글을 붙여 넣으면 문장마다 지식 하나로 외워. "질문 | 답"이나 "낱말=같은 말"도 한 줄에 하나씩 쓸 수 있어.</p>
+<section><h2>글로 가르치기</h2><p>소설, 시, 백과 글, 설명문을 통째로 붙여 넣으면 알아서 읽고 외워. 한 줄에 하나씩 적은 지식은 하나하나 따로 외워. "질문 | 답"이나 "낱말=같은 말"도 한 줄에 하나씩 쓸 수 있어.</p>
 <textarea id="bulk" rows="8" aria-label="가르칠 글" placeholder="물은 100도에서 끓는다.&#10;사과가 영어로 뭐야? | apple&#10;자전거=따릉이"></textarea>
 <div class="row"><button class="go" id="bgo" disabled>가르치기</button><button id="bfile">글 파일 열기</button><input type="file" id="file1" accept=".txt,.md,.csv,.tsv,.json" hidden></div><p style="margin-top:10px">혼자 키우던 티코의 뇌 파일(tico-brain.json)도 열 수 있어.</p></section>
 <section><h2>질문과 답으로 가르치기</h2><p>이렇게 물으면 꼭 이렇게 대답해, 하고 정해 주는 방법이야.</p>

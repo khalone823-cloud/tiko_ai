@@ -44,7 +44,7 @@ wss.on('connection', ws => {
   ws.on('message', (buf, bin) => {
     if (bin) return; let m; try { m = JSON.parse(buf); } catch { return; } if (!m || typeof m !== 'object' || typeof m.t !== 'string') return;
     const go = m.t === 'join';
-    if (!u.pass(go ? 3 : m.t === 'bulk' ? 5 : 1)) return u.send(u.room ? { t: 'note', text: '조금만 천천히! 티코가 따라가지 못하고 있어.' } : { t: 'err', text: '조금만 천천히 다시 해 줘.' });
+    if (!u.pass(go ? 3 : m.t === 'bulk' || String(m.text || '').length > 1000 ? 5 : 1)) return u.send(u.room ? { t: 'note', text: '조금만 천천히! 티코가 따라가지 못하고 있어.' } : { t: 'err', text: '조금만 천천히 다시 해 줘.' });
     if (go) return enter(u, m);
     if (m.t === 'admin') { if (u.room && !u.pass(4)) return u.send({ t: 'note', text: '조금 뒤에 다시 해 줘.' }); if (u.room && isAdmin(m.key)) { u.admin = true; u.send({ t: 'admin' }); tico.cast({ t: 'people', people: tico.people() }); } else u.send({ t: 'note', text: KEY ? '열쇠가 맞지 않아.' : '이 서버에는 관리자 열쇠가 없어.' }); return; }
     try { u.room?.handle(u, m); } catch (e) { console.error('처리 오류', m.t, e); u.send({ t: 'note', text: '앗, 문제가 생겼어. 다시 해 줘.' }); }

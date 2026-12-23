@@ -102,7 +102,7 @@ const ANT = '크다 작다|빠르다 느리다|길다 짧다|뜨겁다 차갑다
 const APART = [['포유류', '새', '물고기', '곤충', '파충류', '양서류'], ['동물', '식물', '광물', '행성', '나라', '음식'], ['행성', '별', '위성']];
 /* 묻는 말에 맞는 답인지: "몇 살까지 살아?"에 "바다에 살아"라고 하지 않기 */
 function fitsWh(q, a) {
-  if (/(^|\s)(몇|얼마)/.test(q)) return /\d|(^|\s)(한|두|세|네|다섯|여섯|일곱|여덟|아홉|열|열두|수십|수백|수천)(?=\s|$)|하나|둘|셋|넷|쌍|수많은|천|만|원/.test(a);
+  if (/(^|\s)(몇|얼마)/.test(q)) return /\d|(^|\s)(한|두|세|네|다섯|여섯|일곱|여덟|아홉|열|열두|수십|수백|수천)(?=\s|$)|하나|둘|셋|넷|쌍|수많은|[십백천만억] ?(명|개|마리|원|년|킬로|미터)|[수몇일이삼사오육칠팔구십](십|백|천|만)/.test(a);
   if (/(무슨|어떤) 색/.test(q)) return /색|빨갛|빨개|파랗|파래|하얗|하얘|까맣|까매|노랗|노래|푸르|붉|검|희/.test(a);
   if (/(^|\s)언제/.test(q)) return /\d|년|월|일(에|이|야|$)|시(에|야|$)|때|날|봄|여름|가을|겨울|밤|낮|아침|저녁|옛날|어제|오늘|내일|전|후|세기|동안|매일/.test(a);
   if (/(^|\s)어디/.test(q)) return /(에|에서|로|쪽)(\s|$)|곳/.test(a) || /(야|이다|입니다)$/.test(a) && bare(q).split(' ').length > 2; return true;
@@ -154,6 +154,9 @@ class Tico {
       if (r.k === 'fact') { it.f = parse(r.text); if (it.f) it.key = this.key(it.f.s); }
       it.toks = this.words(it.text); this.items.push(it); if (it.key) { if (!this.byKey.has(it.key)) this.byKey.set(it.key, []); this.byKey.get(it.key).push(it); } by.set(r.id, it);
     }
+    // 읽은 글에서 뽑은 사실은 직접 배운 것 뒤에 둔다
+    this.voc = null; this.vecs = null; this.docs = this.readDocs ? this.readDocs(this.recs.values()) : []; let room = 1500;
+    for (const d of this.docs.slice().reverse()) d.facts.forEach((x, n) => { if (room < 1) return; const f = parse(x.text); if (!f) return; const key = this.key(f.s); if (d.kind === '이야기' && this.byKey.get(key)?.some(z => z.doc !== d.id)) return; const it = { id: `${d.id}.${x.l}.${n}`, k: 'fact', text: x.text, rec: d.rec, asks: [], f, key, doc: d.id }; it.toks = this.words(it.text); if (this.byKey.get(key)?.some(z => z.f.cop === f.cop && z.toks.filter(w => it.toks.includes(w)).length >= it.toks.length * .75)) return; room--; this.items.push(it); if (!this.byKey.has(key)) this.byKey.set(key, []); this.byKey.get(key).push(it); });
     for (const p of pairs) { const it = by.get(p.ref); if (it) it.asks.push(p.q); }
     this.df = new Map(); for (const it of this.items) for (const w of new Set(it.toks)) this.df.set(w, (this.df.get(w) || 0) + 1);
     this.vecs = null; this.voc = null;
@@ -174,7 +177,7 @@ class Tico {
   vocab() {
     if (!this.voc) { this.voc = new Map(); const add = w => { if (/^[가-힣a-z0-9]{2,}$/i.test(w) && !this.voc.has(w)) this.voc.set(w, jamo(w)); };
       for (const it of this.items) { const ws = bare(it.text).split(' '); if (it.f) { it.f.s.split(' ').forEach((w, i, a) => add(i < a.length - 1 ? stem(w) : w)); it.f.vals.slice(-1).forEach(v => v.split(' ').forEach(w => add(stem(w)))); } ws.forEach(w => { const [a, j] = split(w); if (j && !isMod(a)) add(a); }); }
-      for (const [a, b] of this.alias) { add(a); add(b); } }
+      for (const [a, b] of this.alias) { add(a); add(b); } for (const d of this.docs || []) for (const l of d.lines) for (const x of l.toks) { add(x.w); add(x.k); } }
     return this.voc;
   }
   like(w) {                                           // → [가장 비슷한 낱말, 비슷한 정도] (이미 아는 말이면 null)
@@ -269,11 +272,11 @@ class Tico {
     if (m = t.match(/^(\S+?)(?:은|는|이랑|랑|이|가|하고|와|과)\s(\S+?)(?:이랑|랑|하고|와|과)?\s(?:같은 말|같은 뜻|똑같은 말)(?:이야|이다|입니다|이에요)?$/)) return { k: 'alias', a: m[1], b: m[2] };
     const f = parse(t); return f ? { k: 'fact', text: t, f } : null;
   }
-  same(r) { return this.items.find(it => r.k === it.k && (r.k === 'qa' ? this.words(r.q).join() === this.words(it.text).join() && r.a === it.a : this.words(r.text).join() === this.words(it.text).join())); }
+  same(r) { return this.items.find(it => !it.doc && r.k === it.k && (r.k === 'qa' ? this.words(r.q).join() === this.words(it.text).join() && r.a === it.a : this.words(r.text).join() === this.words(it.text).join())); }
   conflict(r) {
     if (r.k === 'qa') return this.items.find(it => it.k === 'qa' && this.words(it.text).join() === this.words(r.q).join() && it.a !== r.a);
     if (r.k !== 'fact') return null; const f = parse(r.text); if (!f) return null; const k = this.key(f.s);
-    const kn = this.about(k);
+    const kn = this.about(k).filter(i => !i.doc);
     return kn.find(it => f.cop && it.f.cop && f.neg !== it.f.neg && f.vals.some(v => it.f.vals.some(x => this.key(x) === this.key(v))))
       || (f.cop && !f.neg && /\s/.test(f.s) ? kn.find(it => it.f.cop && !it.f.neg && !f.vals.some(v => it.f.vals.some(x => this.key(x) === this.key(v)))) : null) || null;
   }
@@ -321,6 +324,6 @@ const join = (s, p) => `${s}${tail(s) ? '은' : '는'} ${p}`;
 const BASE = typeof module === 'object' ? require('./base') : root.TicoBase;
 const SEEDS = ['고래는 포유류야', '포유류는 동물이야', '포유류는 새끼를 낳는다', '고래는 바다에 산다', '펭귄은 새야', '새는 날개가 있다', '펭귄은 날지 못한다', '대한민국의 수도는 서울이야', '프랑스의 수도는 파리야', '세종대왕은 한글을 만들었다'].map((text, i) => ({ id: 'seed' + i, k: 'fact', text, seed: 1, t: i })).concat(`고양이는 포유류야|고양이는 생선을 좋아한다|강아지는 포유류야|강아지는 냄새를 잘 맡는다|토끼는 포유류야|토끼는 풀을 먹는다|토끼는 귀가 길다|호랑이는 포유류야|호랑이는 줄무늬가 있다|코끼리는 포유류야|코끼리는 코가 길다|코끼리는 몸집이 크다|상어는 물고기야|상어는 이빨이 날카롭다|문어는 다리가 여덟 개야|개구리는 양서류야|나비는 곤충이야|나비는 날개가 있다|벌은 곤충이야|벌은 꿀을 모은다|거미는 곤충이 아니야|거미는 다리가 여덟 개야|거북이는 파충류야|거북이는 천천히 걷는다|식물은 햇빛을 좋아한다|장미는 꽃이야|장미는 가시가 있다|꽃은 식물이야|나무는 식물이야|소나무는 나무야|태양은 별이야|태양은 뜨겁다|지구는 행성이야|지구는 태양을 돈다|달은 지구를 돈다|화성은 행성이야|화성은 색이 붉다|목성은 행성이야|목성은 아주 크다|토성은 행성이야|토성은 고리가 있다|석영은 광물이야|석영의 굳기는 7이야|자수정은 석영이야|자수정은 보라색이야|금은 금속이야|금은 노랗다|철은 금속이야|철은 자석에 붙는다|다이아몬드는 광물이야|다이아몬드는 아주 단단하다|황철석은 광물이야|황철석은 금처럼 생겼다|물은 0도에서 언다|물은 100도에서 끓는다|얼음은 차갑다|김치는 한국 음식이야|김치는 맵다|초콜릿은 달다|비행기는 하늘을 난다|이순신은 거북선을 만들었다|일본의 수도는 도쿄야|미국의 수도는 워싱턴이야|영국의 수도는 런던이야`.split('|').map((text, i) => ({ id: 'base' + i, k: 'fact', text, seed: 1, t: 20 + i }))).concat({ id: 'seedA', k: 'alias', a: '한국', b: '대한민국', seed: 1, t: 11 });
 { const have = new Set(SEEDS.map(s => s.text)), L = BASE.make(tail).filter(t => !have.has(t)); SEEDS.unshift(...L.map((text, i) => ({ id: 'k' + hash(text).toString(36), k: 'fact', text, seed: 1, t: i - 5000 })), ...BASE.ALIAS.map(([a, b], i) => ({ id: 'ka' + i, k: 'alias', a, b, seed: 1, t: i - 6000 }))); }
-const out = { Tico, SEEDS, clean, bare, parse, fitsWh, isQuestion, speak, hash, PARAMS: F * D, tail, split, simWord };
+const out = { Tico, SEEDS, clean, bare, parse, fitsWh, isMod, isQuestion, speak, hash, PARAMS: F * D, tail, split, simWord };
 if (typeof module === 'object') module.exports = out; else root.TicoBrain = out;
 })(globalThis);
