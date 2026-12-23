@@ -37,6 +37,11 @@ input,textarea{width:100%;min-height:46px;border:2px solid var(--line);border-ra
 .think #frame{stroke:#ec4a2f;animation:pulse .5s infinite alternate}@keyframes pulse{to{stroke-opacity:.3}}
 .happy #bot{animation:hop .45s 2}@keyframes hop{50%{transform:translateY(-12px)}}
 @media(max-width:759px){#stage{display:grid;grid-template-columns:136px minmax(0,1fr);padding:8px 16px;column-gap:14px;row-gap:2px;align-content:center}#tico{grid-row:1/5;height:158px}#stage h1{font-size:30px;align-self:end}#stage .sub{display:none}#stat{gap:20px}#stat .big{font-size:24px}#stat span{font-size:13px}#work{font-size:13px;min-height:20px}#who{grid-column:1/-1;flex-wrap:nowrap;padding-bottom:4px;scrollbar-width:none}#who span{flex:none}#tico{height:150px}}
+#stage{position:relative}#care{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:14px}#care button{background:var(--bg);min-height:40px;padding:6px 14px;font-size:15px}
+#bot{cursor:grab;touch-action:none}#bot:active{cursor:grabbing}#bot image{pointer-events:none;user-select:none;-webkit-user-drag:none}#lean{transform-origin:180px 292px;transition:transform .15s}
+.heart{fill:#ec4a2f;stroke:#fff;stroke-width:1.2;pointer-events:none;transform:translate(var(--x),var(--y)) scale(1.6);animation:float 1.4s ease-out both}@keyframes float{0%{opacity:0;transform:translate(var(--x),var(--y)) scale(.4)}25%{opacity:1}100%{opacity:0;transform:translate(var(--x),calc(var(--y) - 80px)) scale(2)}}
+#bub{position:absolute;z-index:4;max-width:230px;background:var(--bg);border:2px solid var(--ink);border-radius:16px;padding:7px 13px;font-size:15px;line-height:1.4;pointer-events:none}#bub.up{transform:translateX(-50%);width:max-content}#bub small{display:block;color:var(--mute);font-size:13px}
+@media(max-width:759px){#care{grid-column:1/-1;order:5;padding-top:4px}#who{order:6}#care button{min-height:38px;font-size:14px}#bub{max-width:200px}}
 </style>
 <section id="stage" aria-label="티코">
 <h1>티코</h1><p class="sub">모두가 함께 가르치고, 배운 것으로 문장을 짓는 작은 AI. 구슬 색은 가르쳐 준 친구 색이야.</p>
@@ -44,11 +49,12 @@ input,textarea{width:100%;min-height:46px;border:2px solid var(--line);border-ra
 <svg id="tico" viewBox="0 0 360 360" role="img" aria-label="검은 머리에 빨간 목도리를 한 티코. 둘레에 지식 구슬이 떠 있다">
 <defs><clipPath id="cut"><rect x="68" y="68" width="224" height="224" rx="36"/></clipPath></defs>
 <g id="dots"></g>
-<g id="bot"><rect x="68" y="68" width="224" height="224" rx="36" fill="#fff6d8"/>
+<g id="bot"><g id="lean"><rect x="68" y="68" width="224" height="224" rx="36" fill="#fff6d8"/>
 <g clip-path="url(#cut)"><image id="fhappy" class="face" href="tico-happy.png" x="76" y="77" width="208" height="208"/><image id="fhuh" class="face" href="tico-huh.png" x="68" y="68" width="224" height="224"/><image id="fthink" class="face" href="tico-think.png" x="68" y="68" width="224" height="224"/></g>
-<rect id="frame" x="68" y="68" width="224" height="224" rx="36" fill="none" stroke="#241313" stroke-width="5"/></g></svg>
+<rect id="frame" x="68" y="68" width="224" height="224" rx="36" fill="none" stroke="#241313" stroke-width="5"/></g></g><g id="hearts"></g></svg>
+<div id="care" hidden><button id="petb">쓰다듬기</button><button id="prab">칭찬하기</button><span id="lovn"></span></div>
 <div id="stat"><div><b class="big" id="nk">0</b><span>배운 지식</span></div><div title="단어를 빼고 섞은 질문으로 신경망이 맞는 지식을 찾은 비율"><b class="big" id="sc">–</b><span>바꿔 물어도 맞힌 비율</span></div></div>
-<p id="work" role="status"></p><div id="who" aria-label="함께 가르치는 친구들"></div>
+<p id="work" role="status"></p><div id="bub" role="status" hidden></div><div id="who" aria-label="함께 가르치는 친구들"></div>
 </section>
 <style>
 #panel{display:flex;flex-direction:column;height:100%}

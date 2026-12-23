@@ -4,7 +4,7 @@ const $ = i => document.getElementById(i), el = (t, p = {}, ...c) => { const e =
 const get = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } }, put = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
 const rand = () => Array.from(crypto.getRandomValues(new Uint8Array(20)), b => b.toString(16).padStart(2, '0')).join('');
 let key = get('tico.key'); if (!key) put('tico.key', key = rand());
-let trying = '', gone = [], ws, want = false, S = null, tries = 0, timer, pend = null, panel = false, unread = { teach: 0, ask: 0, talk: 0 }, hidden = new Set(), draft = {}, edit = null, tab = get('tico.tab', 'teach'), lit = [], map = [];
+let love = [0, 0], trying = '', gone = [], ws, want = false, S = null, tries = 0, timer, pend = null, panel = false, unread = { teach: 0, ask: 0, talk: 0 }, hidden = new Set(), draft = {}, edit = null, tab = get('tico.tab', 'teach'), lit = [], map = [];
 const recs = new Map(), CK = 'tico.brain';
 
 /* ---- 연결 ---- */
@@ -24,9 +24,9 @@ const on = {
     S = m; tries = 0; gone = m.gone;
     recs.clear(); for (const r of [...m.seeds.map(s => ({ ...s, seed: 1 })), ...m.recs]) recs.set(r.id, r);
     document.querySelectorAll('.log').forEach(l => l.replaceChildren()); m.log.forEach(x => show(x, true)); asks(m.asks); setPend(null); keep();
-    $('roomline').hidden = false; $('lobby').hidden = true; document.querySelector('nav').hidden = false;
+    $('roomline').hidden = $('care').hidden = false; $('lobby').hidden = true; document.querySelector('nav').hidden = false;
     $('where').textContent = m.durable ? '지식은 서버에 저장돼 있어.' : '서버가 다시 켜지면 지식이 지워질 수 있어. 그때는 전에 왔던 친구의 브라우저에 남은 사본으로 되살려. 중요한 지식은 뇌 저장하기로 파일을 남겨 줘.';
-    empty();
+    empty(); love = m.love; count(...love);
     go(tab); boss(); $('work').textContent = '';
   },
   err(m) { leave(m.text); },
@@ -39,6 +39,7 @@ const on = {
   typing(m) { typing(m.ch, true); },
   rubbed(m) { document.querySelector(`.m[data-id="${CSS.escape(m.id)}"]`)?.remove(); empty(); },
   go(m) { go(m.tab); },
+  love(m) { love = m.love; cared(m.k, m.line, m.who === S.you ? '' : `${m.n}, ${m.k === 'pet' ? '쓰다듬는 중' : '칭찬하는 중'}`, ...love); keep(); },
   acted(m) { document.querySelector(`.acts[data-id="${CSS.escape(m.id)}"]`)?.remove(); },
   recs(m) { m.del.forEach(i => { recs.delete(i); gone = [...gone.filter(x => x !== i), i].slice(-1000); }); m.set.forEach(r => { gone = gone.filter(x => x !== r.id); }); m.set.forEach(r => recs.set(r.id, r)); keep(); if (tab === 'book') book(); },
   asks(m) { asks(m.asks); },
@@ -49,15 +50,33 @@ const on = {
   note(m) { toast(m.text, m.undo && (() => send({ t: 'undo' }))); },
 };
 let bt,b0=0;function busyFace(on){const c=$('tico').classList;clearTimeout(bt);if(on){if(!c.contains('think')){b0=Date.now();c.add('think')}}else bt=setTimeout(()=>c.remove('think'),Math.max(0,1100-Date.now()+b0))}
-let kt; function keep() { clearTimeout(kt); kt = setTimeout(() => { if (!S) return; put(CK, { durable: S.durable, gone, recs: [...recs.values()].filter(x => !x.seed) }); }, 500); }
+let kt; function keep() { clearTimeout(kt); kt = setTimeout(() => { if (!S) return; put(CK, { durable: S.durable, love, gone, recs: [...recs.values()].filter(x => !x.seed) }); }, 500); }
 
 /* ---- 입구 ---- */
-function lobby(text) { for (const i of ['teach', 'ask', 'talk', 'lesson', 'book', 'bar', 'roomline']) $(i).hidden = true; document.querySelector('nav').hidden = true; $('lobby').hidden = false; $('err').textContent = text || ''; }
+function lobby(text) { $('care').hidden = true; for (const i of ['teach', 'ask', 'talk', 'lesson', 'book', 'bar', 'roomline']) $(i).hidden = true; document.querySelector('nav').hidden = true; $('lobby').hidden = false; $('err').textContent = text || ''; }
 $('jf').onsubmit = e => { e.preventDefault(); enter(); };
 $('out').onclick = () => leave();
 $('copy').onclick = async () => { const u = location.origin + '/'; try { await navigator.clipboard.writeText(u); toast('주소를 복사했어. 친구에게 보내 줘!'); } catch { toast(u); } };
 $('af').onsubmit = e => { e.preventDefault(); const v = $('akey').value; if (v && send({ t: 'admin', key: v })) { trying = v; $('akey').value = ''; } };
 function boss() { $('wipe').hidden = !S.admin; $('adm').hidden = S.admin; if (tab === 'book') book(); }
+
+/* ---- 쓰다듬기 · 칭찬하기 ---- */
+let bubT; function bubble(text, by) {
+  const b = $('bub'), r = $('tico').getBoundingClientRect(), s = $('stage').getBoundingClientRect(), wide = s.width > 0 && r.width > 200; b.replaceChildren(el('span', { textContent: text }), ...(by ? [el('small', { textContent: by })] : [])); b.hidden = false; b.className = wide ? 'up' : 'side';
+  b.style.left = (wide ? r.left - s.left + r.width / 2 : r.right - s.left - 4) + 'px'; b.style.top = (wide ? r.top - s.top + r.height * .02 : r.top - s.top + 6) + 'px'; clearTimeout(bubT); bubT = setTimeout(() => { b.hidden = true; }, 3200);
+}
+function hearts(n) { for (let i = 0; i < n; i++) { const h = document.createElementNS('http://www.w3.org/2000/svg', 'path'); h.setAttribute('d', 'M0 6C-9-3-7-11-1-9q1 1 1 2 0-1 1-2C7-11 9-3 0 6z'); h.setAttribute('class', 'heart'); h.style.setProperty('--x', 95 + Math.random() * 170 + 'px'); h.style.setProperty('--y', 90 + Math.random() * 60 + 'px'); h.style.animationDelay = i * .09 + 's'; $('hearts').append(h); setTimeout(() => h.remove(), 1500 + i * 90); } }
+let petT = 0, stroke = null;
+function pet() { const n = Date.now(); if (n - petT < 1300) return; petT = n; care('pet'); }
+$('petb').onclick = pet; $('prab').onclick = () => care('praise');
+$('bot').onpointerdown = e => { stroke = { x: e.clientX, y: e.clientY, d: 0 }; try { $('bot').setPointerCapture(e.pointerId); } catch {} };
+$('bot').onpointermove = e => { if (!stroke) return; const dx = e.clientX - stroke.x; stroke.d += Math.hypot(dx, e.clientY - stroke.y); stroke.x = e.clientX; stroke.y = e.clientY; $('lean').style.transform = `rotate(${Math.max(-5, Math.min(5, dx * .7))}deg)`; const w = $('bot').getBoundingClientRect().width; if (stroke.d > w * .7) { stroke.d = 0; pet(); } };
+$('bot').onpointerup = $('bot').onpointercancel = () => { stroke = null; $('lean').style.transform = ''; };
+function cared(k, line, by, p, r) { mood('happy'); hearts(k === 'pet' ? 5 : 8); bubble(line, by); count(p, r); }
+function count(p, r) { $('lovn').textContent = `쓰담 ${p}번, 칭찬 ${r}번`; }
+
+const mood = m => on.mood({ mood: m, ids: lit });
+function care(k) { send({ t: 'love', k }); }
 
 /* ---- 구슬 ---- */
 const COL = ['#ec4a2f', '#1f9e8f', '#2f6fd6', '#ff8a1c', '#e8609a', '#7a4b2a', '#5aa832', '#12b5e5', '#8a8f98', '#b5179e'], NS = 'http://www.w3.org/2000/svg', nodes = new Map();

@@ -5,6 +5,7 @@ const { plan, wish, subjects, asFact, NOW, SOS, SOSTEXT } = require('./voice');
 const { Tico, SEEDS, clean, bare, parse, isQuestion, speak, tail } = require('./brain');
 
 const MAX = 3000, SEED = new Set(SEEDS.map(s => s.id));
+const PET = ['헤헤, 간지러워!', '쓰담쓰담 좋아!', '으응, 기분 좋다.', '더 쓰다듬어 줘!', '머리가 따뜻해졌어.', '헤헤, 힘이 나!', '귀 뒤도 부탁해!', '졸음이 솔솔 와.'], PRAISE = ['헤헤, 더 열심히 배울게!', '정말? 고마워!', '네가 잘 가르쳐 준 덕분이야.', '칭찬 들으니까 힘이 나!', '부끄럽지만 좋아!'];
 const CH = ['teach', 'ask', 'talk'];
 const uid = () => Date.now().toString(36) + randomBytes(4).toString('hex');
 const FIELDS = { fact: ['text'], qa: ['q', 'a'], alias: ['a', 'b'], pair: ['q', 'ref'], hide: ['ref'] };
@@ -14,6 +15,7 @@ function tidy(r) {                                    // 믿을 수 없는 입�
   for (const f of FIELDS[r.k]) { if (typeof r[f] !== 'string') return null; o[f] = clean(r[f]).slice(0, f === 'a' ? 500 : 300); if (!o[f]) return null; }
   return o;
 }
+const loveOf = l => Array.isArray(l) && l.length === 2 && l.every(n => Number.isInteger(n) && n >= 0 && n <= 1e5) ? l.slice() : null;
 const cleanName = n => typeof n === 'string' ? n.normalize('NFC').replace(/[^\p{L}\p{N}_-]/gu, '').slice(0, 10) : '';
 
 /* 여럿이 쓰니까 "내 이름"은 말한 사람의 이름으로, "너"는 티코로 바꿔 기억한다 */
@@ -44,11 +46,11 @@ class Room {
   constructor(code, d, store, voice = null) {
     this.voice = voice; this.line = Promise.resolve(); this.wait = 0;
     this.code = code; this.recs = d.recs.map(tidy).filter(Boolean).slice(-MAX * 2);
-    this.asks = (d.asks || []).slice(-30); this.ch = 'ask'; this.log = (d.log || []).slice(-240).map(({ friend, ...m }) => ({ ...m, ch: CH.includes(m.ch) ? m.ch : friend ? 'talk' : 'ask', acts: undefined })); this.gone = (d.gone || []).slice(-1000);
+    this.asks = (d.asks || []).slice(-30); this.ch = 'ask'; this.log = (d.log || []).slice(-240).map(({ friend, ...m }) => ({ ...m, ch: CH.includes(m.ch) ? m.ch : friend ? 'talk' : 'ask', acts: undefined })); this.gone = (d.gone || []).slice(-1000); this.love = loveOf(d.love) || [0, 0];
     this.store = store; this.users = new Set(); this.pend = new Map(); this.acts = new Map(); this.T = new Tico(); this.todo = 0; this.busy = false; this.dirty = false;
     this.reload(); this.study();
   }
-  data() { return { recs: this.recs, asks: this.asks, log: this.log.map(({ acts, ...m }) => m), gone: this.gone, at: Date.now() }; }
+  data() { return { recs: this.recs, asks: this.asks, log: this.log.map(({ acts, ...m }) => m), gone: this.gone, love: this.love, at: Date.now() }; }
   reload() { this.T.load([...SEEDS, ...this.recs]); }
 
   /* ---- 알리기·저장 ---- */
@@ -69,7 +71,7 @@ class Room {
   join(u) {
     for (const o of this.users) if (o.id === u.id) o.kick('다른 창에서 티코를 열어서 이 창은 멈췄어.');
     this.users.add(u); u.room = this;
-    u.send({ t: 'welcome', you: u.id, admin: u.admin, gone: this.gone, seeds: SEEDS, recs: this.recs, asks: this.asks, log: this.log.map(m => this.view(m, u)), durable: this.store.durable });
+    u.send({ t: 'welcome', you: u.id, admin: u.admin, gone: this.gone, love: this.love, seeds: SEEDS, recs: this.recs, asks: this.asks, log: this.log.map(m => this.view(m, u)), durable: this.store.durable });
     u.send(this.brain()); this.cast({ t: 'people', people: this.people() });
   }
   leave(u) { if (!this.users.delete(u)) return; this.pend.delete(u.id); u.room = null; this.cast({ t: 'people', people: this.people() }); }
@@ -150,9 +152,14 @@ class Room {
 
   answer(u, q) {
     const r = this.T.ask(q), has = i => this.T.items.some(x => x.id === i);
-    if (r.type === 'answer') { this.mood('happy', r.used); return this.tell(plan(q, r, this.T), r.text, { steps: r.steps, acts: [['틀렸어', null, p => { this.ch = 'teach'; this.setPend(p, q); this.mood('huh'); this.say(`앗, ${p.name}! 그럼 "${bare(q)}"에 뭐라고 대답하면 돼?`); }]] }); }
+    if (r.type === 'answer') { this.mood('happy', r.used); return this.tell(plan(q, r, this.T), r.text, { steps: r.steps, acts: [['잘했어!', null, p => this.good(p, q, r)], ['틀렸어', null, p => { this.ch = 'teach'; this.setPend(p, q); this.mood('huh'); this.say(`앗, ${p.name}! 그럼 "${bare(q)}"에 뭐라고 대답하면 돼?`); }]] }); }
     this.mood('huh', r.used); this.addAsk(u, q);
     this.tell(plan(q, r, this.T), r.text, { again: false, acts: [...(r.guess || []).map(g => [g.text, null, p => { if (!has(g.id) || this.full(p)) return; this.save([{ set: this.mk(p, { k: 'pair', q: bare(q), ref: g.id }) }]); this.doneAsk(q); this.mood('happy', [g.id]); this.say('아하! 그렇게 물어도 이 얘기구나. 배웠어.'); }]), ['내가 가르쳐 줄게', null, p => { this.ch = 'teach'; this.setPend(p, q); this.say(`좋아, ${p.name}! "${bare(q)}"의 답을 알려 줘.`); }]] });
+  }
+  /* 답을 칭찬하면 긴가민가했던 말투를 확실히 익힌다 */
+  good(u, q, r) {
+    const it = this.T.items.find(x => x.id === r.used[0]); if (r.soft && r.used.length === 1 && it && !it.asks.includes(bare(q)) && !this.full(u)) this.save([{ set: this.mk(u, { k: 'pair', q: bare(q), ref: it.id }) }]);
+    u.cared = 0; this.care(u, 'praise');
   }
   forget(u, b) {
     const m = b.match(/^(.+?)(?:에 대한 거|에 대해서?|는 거|은|는|을|를)?\s(?:다 |전부 )?(?:잊어|까먹어|지워)(?:줘|버려| 줘)?$/); if (!m) return false;
@@ -209,6 +216,12 @@ class Room {
     this.save(rs.map(set => ({ set }))); rs.forEach(r => r.k === 'qa' && this.doneAsk(r.q)); u.back = rs.map(r => ({ del: r.id })); u.send({ t: 'note', text: `${rs.length}개를 가르쳤어!`, undo: true }); this.mood('happy', rs.slice(0, 40).map(r => r.id));
     this.say(`${u.name}${tail(u.name) ? '이' : '가'} 한꺼번에 ${rs.length}개를 가르쳐 줬어!`);
   }
+  /* 쓰다듬기(pet)와 칭찬(praise): 모두의 화면에서 티코가 기뻐한다 */
+  async care(u, k) {
+    const now = Date.now(); if (now - (u.cared || 0) < 1100) return; u.cared = now; const i = k === 'praise' ? 1 : 0; this.love[i] = Math.min(1e5, this.love[i] + 1); this.touch(); const love = this.love.slice();
+    let line = (i ? PRAISE : PET)[Math.random() * (i ? PRAISE : PET).length | 0]; if (i && this.voice && !this.wait) line = await this.voice.write('C', '칭찬해', line, { tries: 2 }).catch(() => line);
+    this.cast({ t: 'love', k: i ? 'praise' : 'pet', who: u.id, n: u.name, line, love });
+  }
   /* 채팅 지우기: 자기 말이거나 관리자 */
   rub(u, id) { const m = this.log.find(x => x.id === id); if (!m || m.ch !== 'talk' || !u.admin && m.who !== u.id) return; this.log = this.log.filter(x => x !== m); this.cast({ t: 'rubbed', id }); this.touch(); }
 
@@ -220,6 +233,7 @@ class Room {
       case 'say': return this.hear(u, str(m.text, 1000), CH.includes(m.ch) ? m.ch : 'ask');
       case 'rub': return this.rub(u, str(m.id, 40));
       case 'act': return this.act(u, str(m.id, 40), m.i);
+      case 'love': return void this.care(u, m.k);
       case 'cancel': return this.setPend(u);
       case 'undo': return this.undo(u);
       case 'qa': { const q = bare(personal(str(m.q, 300), u.name)), a = clean(personal(str(m.a, 500), u.name)); if (q && a) { const as = asFact(q, a); if (as) this.doneAsk(q); this.learn(u, as ? { k: 'fact', text: as } : { k: 'qa', q, a }); } return; }
@@ -239,6 +253,7 @@ class Room {
   }
   /* 서버가 잠들어 지식이 사라졌을 때, 친구 브라우저의 사본으로 채우기 */
   merge(c) {
+    const l = loveOf(c.love); if (l && l[0] + l[1] > this.love[0] + this.love[1]) { this.love = l; this.touch(); }
     const have = new Set([...this.recs.map(r => r.id), ...this.gone, ...(Array.isArray(c.gone) ? c.gone.slice(-1000) : [])]);
     const add = c.recs.slice(0, MAX * 2).map(tidy).filter(r => r && !SEED.has(r.id) && !have.has(r.id) && have.add(r.id)).slice(0, Math.max(0, MAX - this.recs.length));
     if (add.length) { const now = Date.now(); add.forEach(r => { r.t = Math.min(r.t, now); }); this.save(add.map(set => ({ set }))); this.recs.sort((a, b) => a.t - b.t); }

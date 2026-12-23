@@ -37,6 +37,8 @@ test('여럿이 가르치고, 권한을 지키고, 다시 켜도 기억한다', 
   const talk = b.last('say').m.id; b.send({ t: 'rub', id: talk }); await wait(80); assert.ok(!a.last('rubbed')); a.send({ t: 'rub', id: talk }); await b.until(m => m.t === 'rubbed' && m.id === talk, '채팅 지우기');
   // 질문 탭에서는 외우지 않고, 교육 탭에서 물으면 질문 탭으로 안내한다
   const n1 = a.got.filter(m => m.t === 'recs').length; await a.say('수달은 물고기야', 'ask'); assert.equal(a.got.filter(m => m.t === 'recs').length, n1); assert.match((await a.say('수달이 뭐야?', 'teach')).text, /질문 탭/); await wait(2500);
+  // 쓰다듬기와 칭찬은 모두에게 보이고, 너무 빨리 누르면 한 번만 센다
+  a.send({ t: 'love', k: 'pet' }); a.send({ t: 'love', k: 'pet' }); await b.until(m => m.t === 'love' && m.k === 'pet' && m.n === '별이', '쓰다듬기'); b.send({ t: 'love', k: 'praise' }); await a.until(m => m.t === 'love' && m.k === 'praise', '칭찬'); assert.deepEqual(a.last('love').love, [1, 1]);
   // 힘든 말에는 본인에게만 답한다
   const nb = b.got.length; assert.match((await a.say('나 죽고 싶어', 'ask')).text, /109/); assert.ok(!b.got.slice(nb).some(m => m.t === 'say'));
   // 남이 가르친 건 못 지운다 
@@ -49,7 +51,7 @@ test('여럿이 가르치고, 권한을 지키고, 다시 켜도 기억한다', 
   b.send({ t: 'bulk', text: '드라이아이스는 연기가 난다. 용암은 끈적하다.\n사과가 영어로 뭐야? | apple' }); await b.until(m => m.t === 'note' && /3개/.test(m.text), 'bulk'); assert.equal((await a.say('사과가 영어로 뭐야?')).text, 'apple');
   // 관리자 열쇠
   await wait(3000);   b.send({ t: 'admin', key: 'wrong' }); await b.until(m => m.t === 'note' && /맞지 않아/.test(m.text), '틀린 열쇠'); await wait(3000); b.send({ t: 'admin', key: 'open-sesame' }); await b.until(m => m.t === 'admin', '열쇠'); b.send({ t: 'del', id }); await b.until(m => m.t === 'recs' && m.del.includes(id), '관리자 삭제');
-  await s.stop(); s = await boot(dir); const a2 = user(s.port, '별이'), w2 = await a2.enter({ t: 'join' }); assert.ok(w2.recs.length >= 6); assert.ok(w2.gone.includes(id)); assert.match((await a2.say('흑요석이 뭐야?')).text, /화산에서 나온 유리/);
+  await s.stop(); s = await boot(dir); const a2 = user(s.port, '별이'), w2 = await a2.enter({ t: 'join' }); assert.ok(w2.recs.length >= 6); assert.ok(w2.gone.includes(id)); assert.deepEqual(w2.love, [1, 1]); assert.match((await a2.say('흑요석이 뭐야?')).text, /화산에서 나온 유리/);
   const n0 = w2.recs.length, fake = user(s.port, '하늘'), wf = await fake.enter({ t: 'join', cache: { recs: [{ id: 'fake1', k: 'fact', text: '가짜는 진짜야', t: 1 }], gone: [] } }); assert.equal(wf.recs.length, n0); assert.ok(!wf.recs.some(r => r.id === 'fake1')); await s.stop();
 });
 test('주소를 열면 웹사이트가 나온다', async () => {
