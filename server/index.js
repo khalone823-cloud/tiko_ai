@@ -17,7 +17,7 @@ const server = http.createServer((req, res) => {
 });
 
 /* ---- 티코는 하나 ---- */
-let tico;
+let tico, voice = null; if (process.env.TICO_VOICE !== 'off') voice = new (require('./voice').Voice)(require('./voice.json'));
 const KEY = process.env.ADMIN_KEY || '', sha = s => createHash('sha256').update(s).digest();
 const isAdmin = k => !!KEY && typeof k === 'string' && k.length < 300 && timingSafeEqual(sha(k.trim()), sha(KEY));
 
@@ -56,4 +56,4 @@ let ending = false;
 async function stop() { if (ending) return; ending = true; server.close(); await tico.flush(); for (const ws of wss.clients) ws.close(1012); await store.close(); process.exit(0); }
 process.on('SIGTERM', stop); process.on('SIGINT', stop);
 
-store.init().then(() => store.load('MAIN')).then(d => { tico = new Room('MAIN', d || { recs: [] }, store); server.listen(PORT, () => console.log(`티코가 ${server.address().port}번 포트에서 깨어났어요 (저장: ${process.env.DATABASE_URL ? 'Postgres' : '파일'})`)); }).catch(e => { console.error('저장소를 열 수 없어요:', e.message); process.exit(1); });
+store.init().then(() => store.load('MAIN')).then(d => { tico = new Room('MAIN', d || { recs: [] }, store, voice); server.listen(PORT, () => console.log(`티코가 ${server.address().port}번 포트에서 깨어났어요 (저장: ${process.env.DATABASE_URL ? 'Postgres' : '파일'})`)); }).catch(e => { console.error('저장소를 열 수 없어요:', e.message); process.exit(1); });

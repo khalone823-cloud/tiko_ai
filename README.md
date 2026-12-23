@@ -1,6 +1,9 @@
 # 티코
 
-모두가 함께 가르치는 작은 AI. 서버 전체에 티코는 하나뿐이고, 누가 가르치든 모두의 티코가 배운다. 외부 AI API를 쓰지 않고, 서버 안의 작은 신경망(숫자 약 26만 개)이 가르칠 때마다 다시 학습한다.
+모두가 함께 가르치는 작은 AI. 서버 전체에 티코는 하나뿐이고, 누가 가르치든 모두의 티코가 배운다. 외부 AI API를 쓰지 않는다.
+
+- **기억하는 뇌** (`server/brain.js`): 숫자 약 26만 개짜리 신경망. 누가 가르칠 때마다 서버에서 다시 학습하고, 배운 사실을 이어서 추론한다.
+- **말하는 뇌** (`server/voice.js`, `server/voice.json`): 숫자 약 98만 개짜리 글자 단위 트랜스포머. 배운 사실을 재료로 대답, 이야기, 짧은 글을 한 글자씩 짓는다. 지은 문장이 사실과 어긋나면 버리고 다시 짓고, 끝내 안 되면 배운 문장을 그대로 말한다.
 
 ## Render에 올리기 (Web Service)
 
@@ -44,6 +47,7 @@ npm test
 ## 구조
 
 - `server/brain.js`: 한국어 문장 읽기, 신경망 학습, 이어서 생각하기
+- `train/`: 말하는 뇌를 학습시킨 코드. `gen.py`·`chat.py`(학습 자료) → `python3 train.py 60`(분) → `python3 export.py`. `pip install jax optax numpy` 필요
 - `server/room.js`: 티코의 대화, 권한, 저장할 기록
 - `server/index.js`: 웹 서버와 WebSocket
 - `server/store.js`: Postgres 또는 파일 저장

@@ -39,8 +39,8 @@ function simWord(a, b) {
 const WH = /^(뭐|뭘|뭔|무엇|무슨|누구|누가|어디|언제|왜|몇|어떻게|어떤|얼마|어느|어때)/;
 const WHPICK = /^(무슨|어떤|어느|몇)$/;
 const FILL = /^(좀|혹시|그럼|그러면|근데|그런데|티코야|야|음|아|대해|대해서|대한|관해|관해서|알려줘|알려줄래|알려|말해줘|말해|말해봐|설명해줘|설명해|설명|가르쳐줘|가르쳐|줘|줄래|주세요|알아|아니|있는지|거야|거|게|것|건|수|때|다|전부|모두)$/;
-const ADJ = new Set('좋,작,많,같,높,낮,밝,넓,깊,늦,젊,짧,얇,맑,붉,검,굵,좁,얕,싫,괜찮,사,가,오,먹,쓰,타,보,주,읽,걷,뛰,부르,만드,배우,마시,입,자,흐르,돌,빛나,나오,들어가,자라,지나,모르,아,믿,듣,웃,우,노'.split(','));
-const isMod = st => /(하|있|없|되|지|시키|나오|들어가)$/.test(st) && st.length > 1 || ADJ.has(st) || st === '하' || st === '있' || st === '없';
+const ADJ = new Set('좋,작,많,같,높,낮,밝,넓,깊,늦,젊,짧,얇,맑,붉,검,굵,좁,얕,싫,괜찮,사,가,오,먹,쓰,타,보,주,읽,걷,뛰,부르,만드,배우,마시,입,자,흐르,빛나,나오,들어가,자라,지나,모르,아,믿,듣,웃,우,노,달리,다니,움직이,키우,지키,잡,찾,만나,기다리,그리,지나가,돌아다니,내리,올라가,흔들리,열리,부,빛내,생기,태어나,일어나,떨어지,구하,모으,숨,얻,느끼,보이,들리,불리,쓰이,나누,바꾸,도와주'.split(','));
+const isMod = st => (/(하|있|없|되|시키|나오|들어가|[어해러려워져겨]지)$/.test(st) || /[^강망송]아지$/.test(st)) && st.length > 1 || ADJ.has(st) || st === '하' || st === '있' || st === '없';
 const VERB = /(다|어|아|해|여|니|까|요|지|나|냐|라|워|와|려|져|켜|려|셔)$/;
 const NEG = /(아니|않|못\s?|못하|없)|(^|\s)안\s/;
 const COP = /(이었습니다|였습니다|입니다|이라고 해|라고 해|이에요|이예요|예요|에요|이었어|였어|이었다|였다|이란다|란다|이야|야|이지|이다|임)$/;
@@ -63,7 +63,7 @@ function parse(text) {                                // "S는 P" → {s, p, val
     const v = p.slice(0, m.index);
     r.cop = true; r.vals = [v];
     if (/^이/.test(m[0]) && tail(v)) r.vals.unshift(v + '이');
-  } else if (/다$/.test(p) && /의\s|\s/.test(s) && !tail(p.slice(0, -1)) && !/(하|크|르|쁘|프|치|시|지|되|이)다$/.test(p)) { r.cop = true; r.vals = [p.slice(0, -1)]; }
+  } else if (/..다$/.test(p) && !tail(p.slice(0, -1)) && !/(하|크|르|쁘|프|리|시|세|차|짜|싸|희|끄|뜨|니|치|지|되|이)다$/.test(p)) { r.cop = true; r.vals = [p.slice(0, -1)]; }
   else if (/^[^\s]{1,12}$/.test(p) && !/[다어아해요까]$/.test(p)) { r.cop = true; r.vals = [p]; }
   return r;
 }
@@ -179,7 +179,7 @@ class Tico {
     const ws = b.split(' '), wh = ws.some(w => WH.test(w)) || /(알려|말해|설명해|가르쳐)/.test(b) || /에 대해(서)?$/.test(b);
     // "포유류는 뭐가 있어?"
     const ex = b.match(/^(.+?)(에는|에|은|는|이|가|의)?\s(뭐가|뭐뭐|어떤 게|어떤 것이|누가|종류)(가|는)?\s?(있|뭐)/);
-    if (ex) { const k = this.key(ex[1]), hit = this.items.filter(it => it.f?.cop && !it.f.neg && it.f.vals.some(v => this.key(v) === k || this.key(v.split(' ').pop()) === k)); if (hit.length) return this.reply(`내가 배운 건 ${[...new Set(hit.map(h => h.f.s))].join(', ')}!`, hit, { steps: [] }); }
+    if (ex) { const k = this.key(ex[1]), hit = this.items.filter(it => it.f?.cop && !it.f.neg && it.f.vals.some(v => this.key(v) === k || this.key(v.split(' ').pop()) === k)); if (hit.length) return this.reply(`내가 배운 건 ${[...new Set(hit.map(h => h.f.s))].join(', ')}!`, hit, { steps: [], list: true }); }
     const f = parse(b);
     if (!wh && f) {                                   // 예/아니요
       const ch = this.chain(f.s);
@@ -267,7 +267,7 @@ class Tico {
 const cop1 = f => join(f.s, f.neg ? f.p : f.p.replace(/(이에요|예요|입니다|인가|이니|니|이냐|냐)$/, '') === f.p ? f.p : cop(f.vals[f.vals.length - 1] || f.p));
 const join = (s, p) => `${s}${tail(s) ? '은' : '는'} ${p}`;
 
-const SEEDS = ['고래는 포유류야', '포유류는 동물이야', '포유류는 새끼를 낳는다', '고래는 바다에 산다', '펭귄은 새야', '새는 날개가 있다', '펭귄은 날지 못한다', '대한민국의 수도는 서울이야', '프랑스의 수도는 파리야', '세종대왕은 한글을 만들었다'].map((text, i) => ({ id: 'seed' + i, k: 'fact', text, seed: 1, t: i })).concat({ id: 'seedA', k: 'alias', a: '한국', b: '대한민국', seed: 1, t: 11 });
-const out = { Tico, SEEDS, clean, bare, parse, isQuestion, speak, hash, PARAMS: F * D, tail };
+const SEEDS = ['고래는 포유류야', '포유류는 동물이야', '포유류는 새끼를 낳는다', '고래는 바다에 산다', '펭귄은 새야', '새는 날개가 있다', '펭귄은 날지 못한다', '대한민국의 수도는 서울이야', '프랑스의 수도는 파리야', '세종대왕은 한글을 만들었다'].map((text, i) => ({ id: 'seed' + i, k: 'fact', text, seed: 1, t: i })).concat(`고양이는 포유류야|고양이는 생선을 좋아한다|강아지는 포유류야|강아지는 냄새를 잘 맡는다|토끼는 포유류야|토끼는 풀을 먹는다|토끼는 귀가 길다|호랑이는 포유류야|호랑이는 줄무늬가 있다|코끼리는 포유류야|코끼리는 코가 길다|코끼리는 몸집이 크다|상어는 물고기야|상어는 이빨이 날카롭다|문어는 다리가 여덟 개야|개구리는 양서류야|나비는 곤충이야|나비는 날개가 있다|벌은 곤충이야|벌은 꿀을 모은다|거미는 곤충이 아니야|거미는 다리가 여덟 개야|거북이는 파충류야|거북이는 천천히 걷는다|식물은 햇빛을 좋아한다|장미는 꽃이야|장미는 가시가 있다|꽃은 식물이야|나무는 식물이야|소나무는 나무야|태양은 별이야|태양은 뜨겁다|지구는 행성이야|지구는 태양을 돈다|달은 지구를 돈다|화성은 행성이야|화성은 색이 붉다|목성은 행성이야|목성은 아주 크다|토성은 행성이야|토성은 고리가 있다|석영은 광물이야|석영의 굳기는 7이야|자수정은 석영이야|자수정은 보라색이야|금은 금속이야|금은 노랗다|철은 금속이야|철은 자석에 붙는다|다이아몬드는 광물이야|다이아몬드는 아주 단단하다|황철석은 광물이야|황철석은 금처럼 생겼다|물은 0도에서 언다|물은 100도에서 끓는다|얼음은 차갑다|김치는 한국 음식이야|김치는 맵다|초콜릿은 달다|비행기는 하늘을 난다|이순신은 거북선을 만들었다|일본의 수도는 도쿄야|미국의 수도는 워싱턴이야|영국의 수도는 런던이야`.split('|').map((text, i) => ({ id: 'base' + i, k: 'fact', text, seed: 1, t: 20 + i }))).concat({ id: 'seedA', k: 'alias', a: '한국', b: '대한민국', seed: 1, t: 11 });
+const out = { Tico, SEEDS, clean, bare, parse, isQuestion, speak, hash, PARAMS: F * D, tail, split, simWord };
 if (typeof module === 'object') module.exports = out; else root.TicoBrain = out;
 })(globalThis);

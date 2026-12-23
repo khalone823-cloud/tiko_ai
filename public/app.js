@@ -32,7 +32,8 @@ const on = {
   err(m) { leave(m.text); },
   admin() { S.admin = true; put('tico.admin', trying); boss(); toast('관리자로 확인했어. 이제 모든 지식을 고칠 수 있어.'); },
   bye(m) { leave(m.text); },
-  say(m) { show(m.m); },
+  say(m) { if (m.m.who === 'tico') typing(false); show(m.m); if (m.m.who !== 'tico' && dots) $('log').append(dots); },
+  typing() { typing(true); },
   acted(m) { document.querySelector(`.acts[data-id="${CSS.escape(m.id)}"]`)?.remove(); },
   recs(m) { m.del.forEach(i => { recs.delete(i); gone = [...gone.filter(x => x !== i), i].slice(-1000); }); m.set.forEach(r => { gone = gone.filter(x => x !== r.id); }); m.set.forEach(r => recs.set(r.id, r)); keep(); if (tab === 'book') book(); },
   asks(m) { asks(m.asks); },
@@ -75,9 +76,11 @@ function known(all) { const hid = new Set([...recs.values()].filter(r => r.k ===
 function glow(ids) { lit = ids; $('dots').classList.toggle('dim', lit.some(i => nodes.has(i))); for (const [id, g] of nodes) g.classList.toggle('lit', lit.includes(id)); }
 
 /* ---- 대화 ---- */
+let dots, dt; function typing(on) { clearTimeout(dt); dots?.remove(); dots = null; if (!on) return; const c = $('chat'), low = c.scrollHeight - c.scrollTop - c.clientHeight < 140; dots = el('div', { className: 'm dots' }, el('p', { textContent: '문장 짓는 중…' })); $('log').append(dots); if (low) c.scrollTop = 1e9; dt = setTimeout(() => typing(false), 20000); }
 function show(m) {
   const me = S && m.who === S.you, d = el('div', { className: 'm' + (me ? ' me' + (m.friend ? ' fr' : '') : m.who !== 'tico' ? ' pal' : '') });
   if (!me && m.who !== 'tico') d.append(el('p', { className: 'by', textContent: m.friend ? `${m.n}, 친구들에게` : m.n })); d.append(el('p', { textContent: m.text }));
+  if (m.tag) d.append(el('p', { className: 'by', textContent: m.tag }));
   if (m.steps?.length) d.append(el('ol', { style: 'margin:8px 0 0' }, ...m.steps.map(s => el('li', { textContent: s }))));
   if (m.acts?.length) { const a = el('div', { className: 'acts' }, ...m.acts.map(x => el('button', { type: 'button', textContent: x.l, onclick() { send({ t: 'act', id: m.id, i: x.i }); } }))); a.dataset.id = m.id; d.append(a); }
   const c = $('chat'), low = me || c.scrollHeight - c.scrollTop - c.clientHeight < 140; $('log').append(d); while ($('log').children.length > 200) $('log').firstChild.remove(); if (low) c.scrollTop = 1e9;
@@ -88,7 +91,7 @@ const hint = () => { $('msg').placeholder = friend ? '친구들에게 말하기'
 $('to').onclick = () => { setTo(!friend); $('msg').focus(); };
 $('f').onsubmit = e => { e.preventDefault(); const text = $('msg').value; if (text.trim() && send({ t: 'say', text, friend })) $('msg').value = ''; $('msg').focus(); };
 $('pendx').onclick = () => send({ t: 'cancel' });
-['고래는 새끼를 낳아?', '한국 수도는 어디야?', '펭귄은 날 수 있어?', '포유류는 뭐가 있어?', '뭐 알아?'].forEach(text => $('tips').append(el('button', { type: 'button', textContent: text, onclick() { send({ t: 'say', text }); } })));
+['고래는 새끼를 낳아?', '한국 수도는 어디야?', '펭귄은 날 수 있어?', '고래 이야기 지어줘', '석영에 대해 글 써줘', '고양이랑 강아지 비교해줘', '심심해'].forEach(text => $('tips').append(el('button', { type: 'button', textContent: text, onclick() { send({ t: 'say', text }); } })));
 
 /* ---- 한꺼번에 가르치기 ---- */
 function asks(a) { $('askbox').hidden = !a.length; $('asks').replaceChildren(...a.slice().reverse().map(x => el('li', {}, el('span', { textContent: `${x.q}? (${x.n})` }), el('button', { textContent: '답 가르치기', onclick() { $('qq').value = x.q; $('qans').focus(); } })))); }

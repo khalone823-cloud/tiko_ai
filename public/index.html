@@ -39,7 +39,7 @@ input,textarea{width:100%;min-height:46px;border:2px solid var(--line);border-ra
 @media(max-width:759px){#stage{display:grid;grid-template-columns:136px minmax(0,1fr);padding:8px 16px;column-gap:14px;row-gap:2px;align-content:center}#tico{grid-row:1/5;height:158px}#stage h1{font-size:30px;align-self:end}#stage .sub{display:none}#stat{gap:20px}#stat .big{font-size:24px}#stat span{font-size:13px}#work{font-size:13px;min-height:20px}#who{grid-column:1/-1;flex-wrap:nowrap;padding-bottom:4px;scrollbar-width:none}#who span{flex:none}#tico{height:150px}}
 </style>
 <section id="stage" aria-label="티코">
-<h1>티코</h1><p class="sub">모두가 함께 가르치는 하나뿐인 작은 AI. 구슬 색은 가르쳐 준 친구 색이야.</p>
+<h1>티코</h1><p class="sub">모두가 함께 가르치고, 배운 것으로 문장을 짓는 작은 AI. 구슬 색은 가르쳐 준 친구 색이야.</p>
 <div id="roomline" hidden><button id="copy">친구 초대하기</button><button id="out">나가기</button></div>
 <svg id="tico" viewBox="0 0 360 360" role="img" aria-label="검은 머리에 빨간 목도리를 한 티코. 둘레에 지식 구슬이 떠 있다">
 <defs><clipPath id="cut"><rect x="68" y="68" width="224" height="224" rx="36"/></clipPath></defs>
@@ -79,6 +79,8 @@ nav{display:flex;gap:4px;padding:12px 20px 0;border-bottom:2px solid var(--line)
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}.qa{display:grid;gap:8px}
 #prev{margin:10px 0 0;padding:0;list-style:none;font-size:15px}#prev li{padding:5px 0;border-bottom:1px solid var(--line)}
 #list{list-style:none;margin:14px 0;padding:0}#list li{display:flex;gap:6px;align-items:center;border-bottom:1px solid var(--line);padding:6px 0}#list .t{flex:1}#list small{color:var(--mute);display:block}#list button{padding:6px 11px;font-size:14px;flex:none}
+
+.dots p{animation:pulse2 .7s infinite alternate}@keyframes pulse2{to{opacity:.35}}
 #toast{position:fixed;left:50%;bottom:92px;transform:translateX(-50%);background:var(--ink);color:var(--bg);border-radius:14px;padding:8px 10px 8px 18px;display:flex;gap:12px;align-items:center;max-width:92vw;z-index:5}#toast button{background:var(--bg);color:var(--ink)}
 </style>
 <div class="view" id="teach" hidden>

@@ -1,3 +1,7 @@
 node_modules/
 data/
 .env
+train/ck.pkl
+train/ck.tmp
+train/log.txt
+__pycache__/
