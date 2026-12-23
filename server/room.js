@@ -2,8 +2,8 @@
 /* 서버 전체에 티코는 하나. 학습도 대답도 서버가 해서 모두가 같은 티코를 본다. */
 const { randomBytes } = require('crypto');
 const { plan, wish, subjects, asFact, FALL, NOW, SOS, SOSTEXT } = require('./voice');
-const { think, parts, common } = require('./mind');
-const { Talk } = require('./talk'), TALKER = new Talk(require('./talk.json'));
+const { think, parts, common, addJosa } = require('./mind');
+const { Talk, unslang } = require('./talk'), TALKER = new Talk(require('./talk.json'));
 const { isText, pack, command, docAsk, report, hints, LONG } = require('./read');
 const { Words, act: chainAct, learnedOf } = require('./chain'); let WORDS = null;
 const { Tico, SEEDS, clean, bare, parse, isQuestion, speak, tail } = require('./brain');
@@ -213,6 +213,7 @@ class Room {
   told(u, d, q) { this.mood(d.miss ? 'huh' : 'happy', d.used); u.ctx = { s: d.s || u.ctx?.s, q, f: parse(q), used: d.used, doc: d.doc, at: d.at }; return this.tell(null, d.say, { tag: d.tag }); }
   /* 교육 탭: 하는 말은 모두 가르치는 말 */
   lesson(u, t) {
+    if (/임[.!]?$/.test(t)) t = unslang(t);
     const p = personal(t, u.name), b = bare(p), r = this.T.readTeach(p), q = this.pend.get(u.id);
     if (!q && !(r && r.k !== 'fact') && this.feelOut(u, t, /^(call|greet|bye|thanks|sorry|praise|scold|repair|laugh|wow|sigh|yes|no|doubt|dunno|what|noise|tease|love|bored|danger|secret|selfneg)$/)) return;
     if (isQuestion(t) && !(r && r.k !== 'fact')) { this.mood('huh'); return this.say('그건 물어보는 말 같아! 질문은 질문 탭에서 하면 돼.', { acts: [['질문 탭에서 물어보기', [u.id], w => { this.ch = 'ask'; w.send({ t: 'go', tab: 'ask' }); this.say(t, { u: w }); this.question(w, t); }], ...(b.split(' ').length > 1 ? [['이 말 그대로 외워', [u.id], () => this.learn(u, { k: 'fact', text: b })]] : [])] }); }
@@ -239,12 +240,12 @@ class Room {
   /* 눈치: 말뜻과 앞 대화를 읽어 대답을 조립한다. 지식으로 답할 말이면 false */
   feelOut(u, t, only) {
     const p = personal(t, u.name), h = TALKER.read(t), st = u.talk || {}, hour = +new Intl.DateTimeFormat('en', { hour: 'numeric', hourCycle: 'h23', timeZone: 'Asia/Seoul' }).format(new Date()); if (only && !(only.test(h.act) && h.p > .7)) return false;
-    if (!only && !st.ask) { const top = this.T.search(bare(p))[0]; if (top && top.cov >= 1.4 && !top.it.rec.seed && !top.it.doc || command(this.T, t, u.ctx) || wish(this.T, p) || /끝말 ?잇기/.test(t)) return false; if (/^(scold|command|perform|opinion|advice|state|imagine|noise|event)$/.test(h.act) && (h.p < .97 || /\d/.test(t)) && (z => z && (z.say && !z.unknown || z.r?.type === 'answer'))(think(this.T, t, u.ctx, this.env(u)))) return false; if (!/^(know|teach)$/.test(h.act) && h.p < .8 && isQuestion(t) && this.T.ask(p).type === 'answer') return false; }
+    if (!only && !st.ask) { const top = this.T.search(bare(p))[0]; if (top && top.cov >= 1.4 && !top.it.rec.seed && !top.it.doc || command(this.T, t, u.ctx) || wish(this.T, p) || /끝말 ?잇기/.test(t)) return false; if (/^(brag|scold|command|perform|opinion|advice|state|imagine|noise|event)$/.test(h.act) && (h.p < .97 || /\d/.test(t)) && (z => z && (z.say && !z.unknown || z.r?.type === 'answer'))(think(this.T, t, u.ctx, this.env(u)))) return false; if (!/^(know|teach)$/.test(h.act) && h.p < .8 && bare(t).length > 3 && isQuestion(t) && this.T.ask(p).type === 'answer') return false; }
     const r = TALKER.plan(this.T, t, st, { h, hour }); return r ? this.speakOut(u, r, r.learn ? [['이 말 외워 둬', [u.id], () => this.learn(u, { k: 'fact', text: bare(p) })]] : []) : false;
   }
   speakOut(u, r, acts = []) { u.talk = r.state; this.mood(r.sad ? 'huh' : 'happy'); if (r.go) u.send({ t: 'go', tab: 'play' }); this.tell(null, r.say, { tag: r.tag, acts }); return true; }
   question(u, t) {
-    if (this.feelOut(u, t)) return; u.talk = { ...(u.talk || {}), know: true, ask: null, offer: null, guess: null, prev: t, act: 'know', said: '' };
+    t = unslang(t); if (!u.ctx?.s && /^(누구야|누구세요|이름이? 뭐야|몇 살이야)\??$/.test(t)) t = '너는 ' + t; if (this.feelOut(u, t)) return; t = addJosa(this.T, t); u.talk = { ...(u.talk || {}), know: true, ask: null, offer: null, guess: null, prev: t, act: 'know', said: '' };
     const lex = this.voice?.words.C, c = this.voice ? this.voice.isChat(t) : 0, f = c >= .6 ? null : this.T.fix(t, w => !!lex?.has(w) || common(w)), sure = f?.sure.length ? f.sure : null;
     this.heard = sure || f?.maybe.length ? { raw: personal(t, u.name), sure, maybe: f.maybe, tag: sure ? sure.map(([a, b]) => `"${a}"${tail(a) ? '을' : '를'} "${b}"${tail(b) && tail(b) !== 8 ? '으로' : '로'} 알아들었어`).join(', ') : '' } : null;
     try { this.reply2(u, f ? f.text : t); } finally { this.heard = null; }
