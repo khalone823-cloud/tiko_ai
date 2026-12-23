@@ -2,15 +2,26 @@
 
 모두가 함께 가르치는 작은 AI. 서버 전체에 티코는 하나뿐이고, 누가 가르치든 모두의 티코가 배운다. 외부 AI API를 쓰지 않고, 서버 안의 작은 신경망(숫자 약 26만 개)이 가르칠 때마다 다시 학습한다.
 
-## Render에 올리기
+## Render에 올리기 (Web Service)
 
-1. [Render](https://dashboard.render.com)에서 **New → Blueprint**를 고르고 이 저장소를 연결한다. `render.yaml`이 나머지를 정해 준다.
-   (또는 **New → Web Service**: Build `npm install`, Start `npm start`)
-2. 배포가 끝나면 나오는 주소를 친구에게 보낸다. 별명만 적으면 바로 가르칠 수 있다.
+1. [Render](https://dashboard.render.com)에서 **New → Web Service**를 고르고 이 저장소를 연결한다. (Static Site는 서버가 없어서 안 된다.)
+2. 아래처럼 채운다.
+
+| 칸 | 값 |
+| --- | --- |
+| Language | `Node` |
+| Branch | `main` |
+| Root Directory | 비워 두기 |
+| Build Command | `npm install` |
+| Start Command | `npm start` |
+| Instance Type | `Free` |
+
+3. **Environment Variables**에 `ADMIN_KEY`를 추가하고, 남이 짐작할 수 없는 긴 값을 넣는다. (관리자가 필요 없으면 생략)
+4. 만들기 버튼을 누르고, 배포가 끝나면 나오는 `https://….onrender.com` 주소를 친구에게 보낸다. 별명만 적으면 바로 가르칠 수 있다.
 
 ## 관리자
 
-지식은 가르친 사람만 고치거나 지울 수 있다. 관리자는 모든 지식을 고치고 지울 수 있다. Render의 **Environment**에서 `ADMIN_KEY` 값을 복사해, 지식장 맨 아래 **관리자**에 넣는다. (Blueprint로 올리면 저절로 만들어지고, Web Service로 올렸다면 직접 추가한다.)
+지식은 가르친 사람만 고치거나 지울 수 있다. 관리자는 모든 지식을 고치고 지울 수 있다. 위에서 정한 `ADMIN_KEY` 값을 사이트의 지식장 맨 아래 **관리자**에 넣는다.
 
 ## 지식 저장
 
