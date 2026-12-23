@@ -88,6 +88,9 @@ def D_mix():
     s = noun(); k = kind(); a, v = R.choice(ATTR), noun(p=.7); p = pred(); S = eun(s); c = R.random()
     if c < .6: return 'D', inp(ask(s), f'{S} {isa(k)}', f'{eun(s + "의 " + a)} {isa(v)}'), head() + R.choice([f'{S} {ya(k)}. {eun(a)} {ya(v)}!', f'{S} {j(k,"이고","고")}, {eun(a)} {ya(v)}.', f'{S} {j(k,"인데","인데")}, {eun(a)} {j(v,"이래","래")}.']) + tail_()
     return 'D', inp(ask(s), f'{S} {i(k)} 아니야', f'{S} {told(p)}'), head() + R.choice([f'{S} {i(k)} 아니야. {g(p,"아")}!', f'{S} {g(p,"아")}. {i(k)} 아니야!']) + tail_()
+def D_why():
+    s, m = noun(), kind(); p = pred(); S = eun(s); q = R.choice([f'왜 {S} {g(p,"아")}?', f'{S} 왜 {g(p,"아")}?', f'{i(s)} 왜 {g(p,"아")}?', f'{S} 왜 {g(p,"는")} 거야?', f'왜 {i(s)} {g(p,"아")}?'])
+    return 'D', inp(q, f'{S} {isa(m)}', f'{eun(m)} {told(p)}'), R.choice(['', '', '그건 말이야, ', '음, ', '왜냐면 ']) + R.choice([f'{S} {m}{"이" if bat(m) else ""}라서 {g(p,"아")}.', f'{i(s)} {m}{"이" if bat(m) else ""}니까! {eun(m)} {g(p,"거든")}.', f'{eun(m)} {g(p,"는데")}, {s}도 {ya(m)}!', f'{S} {ya(m)}. {eun(m)} {g(p,"거든")}!', f'{m}{"이" if bat(m) else ""}라서 그래. {eun(m)} {g(p,"아")}!']) + tail_(.15)
 def D_pred():
     s = noun(); a, b = pred(), pred(); n = R.choice([1, 1, 2]); S = eun(s); fs = [f'{S} {told(x)}' for x in (a, b)][:n]
     fr = a[0].strip(); q = R.choice([ask(s), f'{eun(s)} 어떻게 {g(("",)+a[1:],"아")}?', f'{eun(s)} 뭐 해?', f'{eun(s)} 어떤 거야?', f'{eun(s)} {R.choice(["어디에","뭘","왜","어떻게","무엇을"])} {g(("",)+a[1:],"아")}?', f'{i(s)} {R.choice(["어디서","뭘","어디에"])} {g(("",)+a[1:],"아")}?', f'누가 {g(a,"아")}?', f'뭐가 {g(a,"아")}?'])
@@ -166,7 +169,8 @@ from chat import CHAT
 def fill(t, m):
     for k, v in m.items(): t = t.replace('{' + k + '}', v).replace('{' + k + '은}', eun(v)).replace('{' + k + '이}', i(v)).replace('{' + k + '을}', eul(v)).replace('{' + k + '야}', ya(v)).replace('{' + k + '랑}', rang(v)).replace('{' + k + '구나}', j(v, '이구나', '구나'))
     return t
-from scene import E, FU, BODY, GOOD, BAD
+from scene import E, FU, BODY, GOOD, BAD, HAPPY, SAD
+BI |= {'아쉽'}
 FAM = W('엄마 아빠 동생 친구 누나 언니 할머니 할아버지 선생님 짝꿍 사촌'); WHEN = ['', '', '', '오늘 ', '어제 ', '나 ', '나 오늘 ', '아까 ', '방금 ', '나 어제 ', '주말에 ', '있잖아, ', '근데 ']
 def pf(p, s): return p[0] + past(p[1]) + s
 def rl(p): o = opn(p[1]); return p[0] + (sub(o, t='ㄹ') if not dec(o[-1])[2] else o)       # 갈, 먹을
@@ -187,7 +191,14 @@ def sc_(fact=False):
     own_ = R.choice(['', '', '', '', '', '내 ', '우리 집 ', '우리 ']) if nm and a.startswith('{n}') else ''
     U0 = (own_ + U0[0],) + U0[1:]; w = R.choice(WHEN); good, bad = gr in GOOD, gr in BAD
     A = k == 'a'; fu = FU[gr]; ho = '' if gr == '모름' else R.choice(['', '', '우와, ', '오, ']) if not bad else R.choice(['', '', '앗, ', '저런, '])
-    if c < .5 or A and c < .6: u = w + pf(U0, R.choice(['어', '어', '어', '다', '음', '지', '는데'])) if not (len(past(s)) and False) else ''; ec = [ho + pf(P0, '구나') + ('.' if bad else '!'), ho + pf(P0, '어') + '?', pf(P0, '구나') + ('.' if bad else '!')]
+    x_ = R.random()
+    if x_ < .13 and full and gr != '모름':       # ~해서 신나 / ~해서 슬퍼
+        hp = R.random() < .5 if gr not in BAD and gr != '끝남' else False; fs, fk = R.choice(HAPPY if hp else SAD); why = R.choice(['', '', '안 ']) if gr not in BAD and not hp else ''
+        u = R.choice(['', '', '오늘 ', '나 ']) + U0[0] + why + ao(s) + '서 ' + f(fs, fk, R.choice(['아', '아', '다', '네'])) ; ew = P0[0] + why + ao(s) + '서 '; ec = [ho_ + ew + f(fs, fk, '구나') + ('!' if hp else '.') for ho_ in (['', '우와, '] if hp else ['', '저런, '])] + [ew + f(fs, fk, '아') + '?']; fu = FU['좋음'][:3] if hp else ['그럴 수 있지.', '마음이 안 좋았겠다.', '지금은 괜찮아?', '더 얘기해 줘!']
+    elif x_ < .2 and k == 'v' and gr != '모름':  # ~한 것 같아 / ~한대
+        if R.random() < .5: q_ = sub(opn(s), t='ㄴ') + ' 것 같'; u = w + U0[0] + q_ + R.choice(['아', '다', '은데']); ec = [ho + P0[0] + q_ + '아?', P0[0] + q_ + '구나.' if bad else P0[0] + q_ + '구나!']
+        else: u = R.choice(['', '내일 ', '이따 ', '나 ']) + U0[0] + f(s, k, '대'); ec = [ho + P0[0] + f(s, k, '대') + '?', P0[0] + f(s, k, '구나') + ('.' if bad else '!')]; fu = fu if bad or gr == '끝남' else ['기대되겠다!', '정말 잘됐다!', '언제 그런대?', '누가 그랬어?']
+    elif c < .5 or A and c < .6: u = w + pf(U0, R.choice(['어', '어', '어', '다', '음', '지', '는데'])) if not (len(past(s)) and False) else ''; ec = [ho + pf(P0, '구나') + ('.' if bad else '!'), ho + pf(P0, '어') + '?', pf(P0, '구나') + ('.' if bad else '!')]
     elif A: u = w + g(U0, R.choice(['아', '아', '다', '네'])); ec = [ho + g(P0, '구나') + ('.' if bad else '!'), g(P0, '구나') + ('.' if bad else '!'), ho + g(P0, '아') + '?']; fu = [x for x in fu if not any(z in x for z in ('었어?', '했어?', '했네'))] or FU['모름'][:2]
     elif c < .62: u = R.choice(['', '나 ', '지금 ', '요즘 ', '나 지금 ']) + U0[0] + s + R.choice(['고 있어', '고 있어', '고 있는 중']) if R.random() < .6 else R.choice(['', '지금 ']) + g(U0, '는') + R.choice([' 중이야', ' 중']); ec = [P0[0] + s + '고 있구나!', P0[0] + s + '고 있어?']; fu = FU['중'] if not bad else fu
     elif c < .74 and not bad: u = R.choice(['', '나 ', '나도 ']) + U0[0] + s + R.choice(['고 싶어', '고 싶다', '고 싶은데']); ec = [P0[0] + s + '고 싶구나!', P0[0] + s + '고 싶어?']; fu = FU['바람']
@@ -218,7 +229,7 @@ def C():
         if R.random() < .2: u = R.choice(['오늘 ', '나 ', '아 ', '야 ', '근데 ', '진짜 ', '너무 ']) + u if len(u) < 9 and '?' not in u else u
     if R.random() < .3: u = R.choice(['', '티코야 ']) + u + R.choice(['!', '~', 'ㅋㅋ', '...', 'ㅎㅎ', 'ㅠㅠ', '.', '', ' 티코야'])
     return 'C', u, r
-FN = [(D_def, 20), (D_pred, 14), (D_attr, 13), (D_mix, 5), (Y, 15), (N, 9), (U, 8), (Lr, 13), (Wr, 9), (S, 11), (M, 6), (C, 78)]
+FN = [(D_def, 20), (D_pred, 14), (D_attr, 13), (D_mix, 5), (D_why, 7), (Y, 15), (N, 9), (U, 8), (Lr, 13), (Wr, 9), (S, 11), (M, 6), (C, 78)]
 def sample():
     while 1:
         m, x, y = R.choices([a for a, _ in FN], [b for _, b in FN])[0]()

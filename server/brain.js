@@ -11,7 +11,7 @@ const JM = new Map();
 const jamo = w => { let v = JM.get(w); if (v === undefined) { if (JM.size > 40000) JM.clear(); JM.set(w, v = jamo0(w)); } return v; };
 const jamo0 = w => [...w].map(c => { const n = syl(c); if (n < 0) return c.toLowerCase();
   const t = n % 28; return String.fromCharCode(0x1100 + (n / 588 | 0), 0x1161 + ((n % 588) / 28 | 0)) + (t ? String.fromCharCode(0x11a7 + t) : ''); }).join('');
-const JOSA = ['에서는', '에게는', '으로는', '한테는', '이라는', '에서', '에게', '한테', '으로', '까지', '부터', '보다', '처럼', '이랑', '하고', '에는', '라는', '은', '는', '이', '가', '을', '를', '의', '에', '와', '과', '도', '로', '랑', '만'];
+const JOSA = ['에서는', '에게는', '으로는', '한테는', '에서', '에게', '한테', '으로', '까지', '부터', '보다', '처럼', '이랑', '하고', '에는', '은', '는', '이', '가', '을', '를', '의', '에', '와', '과', '도', '로', '랑', '만'];
 const NEED = { '은': 1, '이': 1, '을': 1, '과': 1, '으로': 1, '이랑': 1, '으로는': 1, '이라는': 1, '는': 0, '가': 0, '를': 0, '와': 0, '랑': 0, '로': 0, '라는': 0 };
 function split(w) {                                   // 단어 → [몸통, 조사]
   for (const j of JOSA) if (w.length > j.length && w.endsWith(j)) {
@@ -58,11 +58,13 @@ const NEG = /(아니|않|못\s?|못하|없)|(^|\s)안\s/;
 const COP = /(이었습니다|였습니다|입니다|이라고 해|라고 해|이에요|이예요|예요|에요|이었어|였어|이었다|였다|이란다|란다|이야|야|이지|이다|임)$/;
 
 function topic(ws) {
-  for (let i = 0; i < ws.length; i++) { const [st, j] = split(ws[i]); if (/(은|는)$/.test(j) && !WH.test(st) && !isMod(st)) return [i, st]; }
+  for (let i = 0; i < ws.length; i++) { const [st, j] = split(ws[i]); if (/(은|는)$/.test(j) && !WH.test(st) && !(isMod(st) && !(i === 0 && st === '피'))) return [i, st]; }
   for (let i = 0; i < ws.length; i++) { const [st, j] = split(ws[i]); if (/^(이|가)$/.test(j) && !WH.test(ws[i]) && ws[i + 1] && !/^아니/.test(ws[i + 1])) return [i, st]; }
   return null;
 }
-function parse(text) {                                // "S는 P" → {s, p, vals, cop, neg}
+const PM = new Map();
+function parse(text) { let r = PM.get(text); if (r === undefined) { if (PM.size > 6000) PM.clear(); PM.set(text, r = parse0(text)); } return r && { ...r, vals: r.vals.slice() }; }
+function parse0(text) {                                // "S는 P" → {s, p, vals, cop, neg}
   const t = bare(text), ws = t.split(' '), tp = topic(ws);
   if (!tp || tp[0] === ws.length - 1) return null;
   const s = [...ws.slice(0, tp[0]), tp[1]].join(' '), p = ws.slice(tp[0] + 1).join(' ');
@@ -76,7 +78,7 @@ function parse(text) {                                // "S는 P" → {s, p, val
     r.cop = true; r.vals = [v];
     if (/^이/.test(m[0]) && tail(v)) r.vals.unshift(v + '이');
   } else if (/..다$/.test(p) && !tail(p.slice(0, -1)) && !/(하|크|르|쁘|프|리|시|세|차|짜|싸|희|끄|뜨|니|치|지|되|이)다$/.test(p)) { r.cop = true; r.vals = [p.slice(0, -1)]; }
-  else if (/^[^\s]{1,12}$/.test(p) && !/[다어아해요까]$/.test(p)) { r.cop = true; r.vals = [p]; }
+  else if (/^[^\s]{1,12}$/.test(p) && !/([다어아해요까워려져켜셔커써]|빨라|달라|몰라|올라)$/.test(p)) { r.cop = true; r.vals = [p]; }
   return r;
 }
 const cop = v => v + (tail(v) ? '이야' : '야');
@@ -94,6 +96,16 @@ function isQuestion(raw) {
   const ws = b.split(' ');
   if (ws.some(w => WH.test(w)) && /(야|지|어|아|니|까|요|데|냐|해|여|래|대|뭐|디|구|제|왜)$/.test(b) && !/(든지|라도|나)$/.test(b)) return true;
   return /[^아어머주]니$|냐$|나요$|가요$|까요?$/.test(b) && ws.length > 1;
+}
+
+const ANT = '크다 작다|빠르다 느리다|길다 짧다|뜨겁다 차갑다|덥다 춥다|무겁다 가볍다|단단하다 부드럽다|높다 낮다|많다 적다|밝다 어둡다|넓다 좁다|두껍다 얇다|강하다 약하다|깨끗하다 더럽다|쉽다 어렵다|비싸다 싸다|멀다 가깝다|깊다 얕다|새롭다 오래되다|있다 없다'.split('|').map(x => x.split(' '));
+const APART = [['포유류', '새', '물고기', '곤충', '파충류', '양서류'], ['동물', '식물', '광물', '행성', '나라', '음식'], ['행성', '별', '위성']];
+/* 묻는 말에 맞는 답인지: "몇 살까지 살아?"에 "바다에 살아"라고 하지 않기 */
+function fitsWh(q, a) {
+  if (/(^|\s)(몇|얼마)/.test(q)) return /\d|(^|\s)(한|두|세|네|다섯|여섯|일곱|여덟|아홉|열|열두|수십|수백|수천)(?=\s|$)|하나|둘|셋|넷|쌍|수많은|천|만|원/.test(a);
+  if (/(무슨|어떤) 색/.test(q)) return /색|빨갛|빨개|파랗|파래|하얗|하얘|까맣|까매|노랗|노래|푸르|붉|검|희/.test(a);
+  if (/(^|\s)언제/.test(q)) return /\d|년|월|일(에|이|야|$)|시(에|야|$)|때|날|봄|여름|가을|겨울|밤|낮|아침|저녁|옛날|어제|오늘|내일|전|후|세기|동안|매일/.test(a);
+  if (/(^|\s)어디/.test(q)) return /(에|에서|로|쪽)(\s|$)|곳/.test(a) || /(야|이다|입니다)$/.test(a) && bare(q).split(' ').length > 2; return true;
 }
 
 /* ---------- 작은 신경망: 26만 개 숫자를 직접 학습 ---------- */
@@ -133,14 +145,14 @@ class Tico {
   put(r) { this.recs.set(r.id, r); this.index(); }
   del(id) { this.recs.delete(id); this.index(); }
   index() {
-    this.alias = new Map(); this.items = []; const hide = new Set(), pairs = [];
+    this.alias = new Map(); this.byKey = new Map(); this.items = []; const hide = new Set(), pairs = [];
     for (const r of this.recs.values()) if (r.k === 'hide') hide.add(r.ref);
-    for (const r of this.recs.values()) { if (r.k === 'alias' && !hide.has(r.id)) this.alias.set(this.last(r.a), this.last(r.b)); else if (r.k === 'pair') pairs.push(r); }
+    for (const r of this.recs.values()) { if (r.k === 'alias' && !hide.has(r.id) && !(r.seed && hide.has('*'))) this.alias.set(this.last(r.a), this.last(r.b)); else if (r.k === 'pair') pairs.push(r); }
     const by = new Map();
-    for (const r of this.recs.values()) if ((r.k === 'fact' || r.k === 'qa') && !hide.has(r.id)) {
+    for (const r of this.recs.values()) if ((r.k === 'fact' || r.k === 'qa') && !hide.has(r.id) && !(r.seed && hide.has('*'))) {
       const it = { id: r.id, k: r.k, text: r.k === 'qa' ? r.q : r.text, a: r.a, rec: r, asks: [] };
       if (r.k === 'fact') { it.f = parse(r.text); if (it.f) it.key = this.key(it.f.s); }
-      it.toks = this.words(it.text); this.items.push(it); by.set(r.id, it);
+      it.toks = this.words(it.text); this.items.push(it); if (it.key) { if (!this.byKey.has(it.key)) this.byKey.set(it.key, []); this.byKey.get(it.key).push(it); } by.set(r.id, it);
     }
     for (const p of pairs) { const it = by.get(p.ref); if (it) it.asks.push(p.q); }
     this.df = new Map(); for (const it of this.items) for (const w of new Set(it.toks)) this.df.set(w, (this.df.get(w) || 0) + 1);
@@ -192,17 +204,18 @@ class Tico {
   }
   chain(s) {                                          // s → 포유류 → 동물 … 로 이어지는 길
     const out = [{ key: this.key(s), path: [] }], seen = new Set([out[0].key]);
-    for (let i = 0; i < out.length && out.length < 60; i++) for (const it of this.items) if (it.key === out[i].key && it.f.cop && !it.f.neg)
+    for (let i = 0; i < out.length && out.length < 60 && !(i && /(이름|별명|제목|별칭|색깔?|취미|꿈|뜻)$/.test(s)); i++) for (const it of this.byKey.get(out[i].key) || []) if (it.f.cop && !it.f.neg)
       for (const v of it.f.vals) { const ks = [this.key(v)]; if (v.includes(' ')) ks.push(this.key(v.split(' ').pop())); for (const k of ks) if (!seen.has(k)) { seen.add(k); out.push({ key: k, path: [...out[i].path, it] }); } }
     return out;
   }
-  about(k) { return this.items.filter(it => it.key === k); }
+  about(k) { return this.byKey.get(k) || []; }
   predMatch(q, p) {
     const pre = x => this.words(x.replace(/수 (있|없)\S*/g, '').replace(/(^|\s)(안|못)\s/g, ' ')).filter(w => !/^(않|못하|못한|못해|아니)/.test(w));
     const a = pre(q), b = pre(p); if (!a.length || !b.length) return false;
+    const lw = x => bare(x).replace(/ (않|못하|못한|못해)\S*$/, '').split(' ').pop(); if (this.conj && a.length === 1 && (b.length === 1 || /^(아주|매우|정말|무척) \S+$/.test(bare(p))) && this.conj(lw(p), lw(q))) return true;
     return a.every((w, i) => b.some((x, j) => simWord(w, x) > (i === a.length - 1 && j === b.length - 1 ? .38 : .66)));
   }
-  reply(text, used, o) { return Object.assign({ type: 'answer', text, used: [...new Set(used.map(u => u.id))], steps: used.length > 1 ? used.map(u => speak(u.text)) : [] }, o); }
+  reply(text, used, o) { if (o?.list && /[가-힣]$/.test(text)) text += '.'; return Object.assign({ type: 'answer', text, used: [...new Set(used.map(u => u.id))], steps: used.length > 1 ? used.map(u => speak(u.text)) : [] }, o); }
   say(it) { return it.k === 'qa' ? it.a : speak(it.text); }
 
   ask(raw) {
@@ -222,6 +235,11 @@ class Tico {
           if (hit) { const yes = it.f.neg === f.neg; return this.reply((yes ? '응! ' : '아니, ') + speak(n.path.length ? join(f.s, it.f.p) : it.text), [...n.path, it]); }
         }
       }
+      // 하나뿐인 답: "한국의 수도는 부산이야?" → 서울 / 반대말: "얼음은 뜨거워?" → 차갑다
+      if (f.cop && !f.neg && /의 |가장 /.test(f.s)) { const it = this.about(ch[0].key).find(i => i.f.cop && !i.f.neg); if (it) return this.reply('아니, ' + speak(it.text), [it]); }
+      if (!f.cop && !f.neg && this.conj) { const q0 = bare(f.p).split(' ').pop(), op = ANT.flatMap(([x, y]) => this.conj(x, q0) ? [y] : this.conj(y, q0) ? [x] : []); if (op.length) for (const n of ch) for (const it of this.about(n.key)) if (!it.f.cop && !it.f.neg && it.f.p.split(' ').length === f.p.split(' ').length && op.some(o => this.conj(o, it.f.p.split(' ').pop()))) return this.reply('아니, ' + speak(n.path.length ? join(f.s, it.f.p) : it.text), [...n.path, it]); }
+      // 함께 될 수 없는 갈래: 물고기라고 배웠으면 포유류는 아니다
+      if (f.cop && !f.neg) for (const G of APART) { const g = G.map(x => this.key(x)), a = g.findIndex(x => f.vals.some(v => this.key(v) === x)); if (a < 0) continue; const n = ch.find((n, i) => i && g.includes(n.key)); if (n && n.key !== g[a] && !ch.some(c => c.key === g[a])) return this.reply(`아니, ${speak(join(f.s, cop(G[g.indexOf(n.key)])))}`, n.path); }
       const kn = this.about(this.key(f.s));
       return { type: 'unknown', text: kn.length ? `그건 아직 안 배웠어. 내가 아는 건 이거야: ${kn.slice(0, 2).map(x => speak(x.text)).join(', ')}.` : '그건 아직 안 배웠어.', q, used: kn.slice(0, 3).map(x => x.id) };
     }
@@ -231,12 +249,13 @@ class Tico {
     if (subj) {
       const kn = this.about(this.key(subj)), p = f && wh ? this.content(f.p).join(' ') : '';
       const extra = p && /[가-힣a-z0-9]/i.test(p);
-      if (kn.length && !extra) { const d = kn.filter(k => k.f.cop && !k.f.neg), l = [...d, ...kn.filter(k => !d.includes(k))].slice(0, /다|전부|모두/.test(b) ? 8 : 3); return this.reply([...new Set(l.map(x => speak(x.text)))].join('. ') + '.', l, { steps: [] }); }
-      if (extra) for (const n of this.chain(subj)) for (const it of this.about(n.key)) if (this.predMatch(p, it.f.p)) return this.reply(speak(n.path.length ? join(subj, it.f.p) : it.text), [...n.path, it]);
+      const kq = kn.filter(k => fitsWh(b, k.text)); if (kn.length && !extra && !kq.length) return { type: 'unknown', text: `그건 아직 안 배웠어. 내가 아는 건 이거야: ${kn.slice(0, 2).map(x => speak(x.text)).join(', ')}.`, q, used: kn.slice(0, 3).map(x => x.id) };
+      if (kn.length && !extra) { const kn = kq, d = kn.filter(k => k.f.cop && !k.f.neg), l = [...d, ...kn.filter(k => !d.includes(k))].slice(0, /다|전부|모두/.test(b) ? 8 : 3); return this.reply([...new Set(l.map(x => speak(x.text)))].join('. ') + '.', l, { steps: [] }); }
+      if (extra) for (const n of this.chain(subj)) for (const it of this.about(n.key)) if (this.predMatch(p, it.f.p) && fitsWh(b, it.text)) return this.reply(speak(n.path.length ? join(subj, it.f.p) : it.text), [...n.path, it]);
     }
-    const [t, u] = found;
-    if (t && (t.cov >= .62 || t.cov >= .4 && t.n > .82 && (!u || t.n - u.n > .12))) return this.reply(this.say(t.it), [t.it], { q, soft: t.cov < .8 });
-    const g = found.filter(x => x.cov >= .34 || x.n > .6 && x.cov >= .2).slice(0, 2);
+    const [t, u] = found; const ent = f && f.s.includes('의 ') ? f.s.split('의 ')[0] : null;
+    if (t && fitsWh(b, t.it.k === 'qa' ? t.it.a : t.it.text) && (!ent || t.it.k === 'qa' || t.it.text.includes(ent)) && (!f || !wh || /누가|누구/.test(b) || !t.it.key || !this.byKey.has(this.key(f.s)) || t.cov >= .8 || this.chain(f.s).some(n => n.key === t.it.key)) && (t.cov >= .62 || t.cov >= .4 && t.n > .82 && (!u || t.n - u.n > .12))) return this.reply(this.say(t.it), [t.it], { q, soft: t.cov < .8 });
+    const g = found.filter(x => x.cov >= .34 || x.n > .6 && x.cov >= .2).filter(x => !ent || x.it.text.includes(ent)).slice(0, 2);
     return { type: 'unknown', text: g.length ? '그건 아직 확실히 못 배웠어. 혹시 이거야?' : '그건 아직 안 배웠어. 가르쳐 줄래?', q, guess: g.map(x => ({ id: x.it.id, text: x.it.k === 'qa' ? x.it.text + ' → ' + x.it.a : speak(x.it.text) })), used: g.map(x => x.it.id) };
   }
 
@@ -279,7 +298,7 @@ class Tico {
   }
   train(steps) {
     const n = this.items.length; if (n < 2) return null; let L = 0;
-    for (let s = 0; s < steps; s++) { const pick = new Set(), used = new Set(), m = Math.min(16, n); let g = 0; while (pick.size < m && g++ < 80) { const it = this.items[this.r() * n | 0], k = it.key || it.id; if (!used.has(k)) { used.add(k); pick.add(it); } }
+    for (let s = 0; s < steps; s++) { const pick = new Set(), used = new Set(), m = Math.min(16, n); let g = 0; while (pick.size < m && g++ < 80) { const it = this.focus?.length && this.r() < .4 ? this.focus[this.r() * this.focus.length | 0] : this.items[this.r() * n | 0], k = it.key || it.id; if (!used.has(k)) { used.add(k); pick.add(it); } }
       L += this.net.step([...pick].map(it => [this.variant(it), it.text])); }
     this.vecs = null; L /= steps; this.loss.push(L); if (this.loss.length > 60) this.loss.shift(); return L;
   }
@@ -299,7 +318,9 @@ class Tico {
 const cop1 = f => join(f.s, f.neg ? f.p : f.p.replace(/(이에요|예요|입니다|인가|이니|니|이냐|냐)$/, '') === f.p ? f.p : cop(f.vals[f.vals.length - 1] || f.p));
 const join = (s, p) => `${s}${tail(s) ? '은' : '는'} ${p}`;
 
+const BASE = typeof module === 'object' ? require('./base') : root.TicoBase;
 const SEEDS = ['고래는 포유류야', '포유류는 동물이야', '포유류는 새끼를 낳는다', '고래는 바다에 산다', '펭귄은 새야', '새는 날개가 있다', '펭귄은 날지 못한다', '대한민국의 수도는 서울이야', '프랑스의 수도는 파리야', '세종대왕은 한글을 만들었다'].map((text, i) => ({ id: 'seed' + i, k: 'fact', text, seed: 1, t: i })).concat(`고양이는 포유류야|고양이는 생선을 좋아한다|강아지는 포유류야|강아지는 냄새를 잘 맡는다|토끼는 포유류야|토끼는 풀을 먹는다|토끼는 귀가 길다|호랑이는 포유류야|호랑이는 줄무늬가 있다|코끼리는 포유류야|코끼리는 코가 길다|코끼리는 몸집이 크다|상어는 물고기야|상어는 이빨이 날카롭다|문어는 다리가 여덟 개야|개구리는 양서류야|나비는 곤충이야|나비는 날개가 있다|벌은 곤충이야|벌은 꿀을 모은다|거미는 곤충이 아니야|거미는 다리가 여덟 개야|거북이는 파충류야|거북이는 천천히 걷는다|식물은 햇빛을 좋아한다|장미는 꽃이야|장미는 가시가 있다|꽃은 식물이야|나무는 식물이야|소나무는 나무야|태양은 별이야|태양은 뜨겁다|지구는 행성이야|지구는 태양을 돈다|달은 지구를 돈다|화성은 행성이야|화성은 색이 붉다|목성은 행성이야|목성은 아주 크다|토성은 행성이야|토성은 고리가 있다|석영은 광물이야|석영의 굳기는 7이야|자수정은 석영이야|자수정은 보라색이야|금은 금속이야|금은 노랗다|철은 금속이야|철은 자석에 붙는다|다이아몬드는 광물이야|다이아몬드는 아주 단단하다|황철석은 광물이야|황철석은 금처럼 생겼다|물은 0도에서 언다|물은 100도에서 끓는다|얼음은 차갑다|김치는 한국 음식이야|김치는 맵다|초콜릿은 달다|비행기는 하늘을 난다|이순신은 거북선을 만들었다|일본의 수도는 도쿄야|미국의 수도는 워싱턴이야|영국의 수도는 런던이야`.split('|').map((text, i) => ({ id: 'base' + i, k: 'fact', text, seed: 1, t: 20 + i }))).concat({ id: 'seedA', k: 'alias', a: '한국', b: '대한민국', seed: 1, t: 11 });
-const out = { Tico, SEEDS, clean, bare, parse, isQuestion, speak, hash, PARAMS: F * D, tail, split, simWord };
+{ const have = new Set(SEEDS.map(s => s.text)), L = BASE.make(tail).filter(t => !have.has(t)); SEEDS.unshift(...L.map((text, i) => ({ id: 'k' + hash(text).toString(36), k: 'fact', text, seed: 1, t: i - 5000 })), ...BASE.ALIAS.map(([a, b], i) => ({ id: 'ka' + i, k: 'alias', a, b, seed: 1, t: i - 6000 }))); }
+const out = { Tico, SEEDS, clean, bare, parse, fitsWh, isQuestion, speak, hash, PARAMS: F * D, tail, split, simWord };
 if (typeof module === 'object') module.exports = out; else root.TicoBrain = out;
 })(globalThis);

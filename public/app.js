@@ -98,13 +98,13 @@ function draw() {
   });
   $('nk').textContent = known().length; glow(lit);
 }
-function known(all) { const hid = new Set([...recs.values()].filter(r => r.k === 'hide').map(r => r.ref)); return [...recs.values()].filter(r => (r.k === 'fact' || r.k === 'qa' || all && r.k === 'alias') && !hid.has(r.id)); }
+function known(all) { const hid = new Set([...recs.values()].filter(r => r.k === 'hide').map(r => r.ref)); return [...recs.values()].filter(r => (r.k === 'fact' || r.k === 'qa' || all && r.k === 'alias') && !hid.has(r.id) && !(r.seed && hid.has('*'))); }
 function glow(ids) { lit = ids; $('dots').classList.toggle('dim', lit.some(i => nodes.has(i))); for (const [id, g] of nodes) g.classList.toggle('lit', lit.includes(id)); }
 
 /* ---- 대화: 교육 · 질문 · 채팅 ---- */
 const TAB = {
   teach: { hint: () => pend ? '답을 적어 줘' : '예: 고양이는 동물이야', none: '티코에게 새로운 걸 가르쳐 줘!\n"고양이는 동물이야"처럼 말하면 바로 외워.' },
-  ask: { hint: () => '무엇이든 물어봐', none: '티코에게 물어봐!\n배운 걸 이어서 생각하고, 이야기도 지어 줘.', tips: ['고래는 새끼를 낳아?', '펭귄은 날 수 있어?', '고래 이야기 지어줘', '석영에 대해 글 써줘', '고양이랑 강아지 비교해줘', '뭐 알아?', '심심해'] },
+  ask: { hint: () => '무엇이든 물어봐', none: '티코에게 물어봐!\n배운 걸 이어서 생각하고, 이야기도 지어 줘.', tips: ['너는 누구야?', '바다에 사는 동물은 뭐야?', '고래는 왜 새끼를 낳아?', '고래랑 상어는 포유류야?', '인공지능이 뭐야?', '12 곱하기 7은?', '고래 이야기 지어줘', '석영에 대해 글 써줘', '고양이랑 강아지 비교해줘', '뭐 알아?', '심심해'] },
   play: { game: true, hint: () => '이을 낱말' },
   talk: { hint: () => '친구들에게 말하기', none: '친구들끼리 이야기하는 곳이야.\n여기서 한 말은 티코가 배우지 않아.' },
 };
@@ -159,7 +159,7 @@ function book() {
   const q = $('find').value.trim().toLowerCase(), rows = known(true).filter(r => (line(r) + ' ' + (r.n || '')).toLowerCase().includes(q)).reverse(), host = S.admin;
   $('list').replaceChildren(...rows.slice(0, 200).map(r => {
     if (edit === r.id) { const i = el('input', { value: r.k === 'qa' ? `${r.q} | ${r.a}` : line(r) }); i.setAttribute('aria-label', '지식 고치기'); setTimeout(() => i.focus()); return el('li', {}, el('form', { style: 'display:flex;gap:6px;flex:1', onsubmit(e) { e.preventDefault(); if (send({ t: 'edit', id: r.id, text: i.value })) { edit = null; i.blur(); book(); } } }, i, el('button', { className: 'go', textContent: '저장' }))); }
-    return el('li', {}, el('div', { className: 't' }, line(r), el('small', { textContent: r.seed ? '처음부터 넣어 둔 예시' : `${r.n || '친구'}, ${new Date(r.t).toLocaleDateString('ko')}` })), ...(host || !r.seed && r.by === S.you ? [el('button', { textContent: '고치기', onclick() { edit = r.id; book(); } }), el('button', { textContent: '잊기', onclick() { send({ t: 'del', id: r.id }); } })] : []));
+    return el('li', {}, el('div', { className: 't' }, line(r), el('small', { textContent: r.seed ? '처음부터 알던 기본 상식' : `${r.n || '친구'}, ${new Date(r.t).toLocaleDateString('ko')}` })), ...(host || !r.seed && r.by === S.you ? [el('button', { textContent: '고치기', onclick() { edit = r.id; book(); } }), el('button', { textContent: '잊기', onclick() { send({ t: 'del', id: r.id }); } })] : []));
   }));
   $('more').textContent = !rows.length ? (q ? '찾는 지식이 없어.' : '머릿속이 비었어. 대화에서 하나 가르쳐 줘.') : rows.length > 200 ? `${rows.length}개 중 200개만 보여 줘. 찾기를 써 봐.` : '';
 }

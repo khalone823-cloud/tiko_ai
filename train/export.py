@@ -11,7 +11,7 @@ def walk(n, o):
     else: put(n, o)
 walk('', p)
 # 말투 낱말: gen.py의 문장 틀에 직접 적힌 말 (빈칸에 들어가는 이름·서술어는 뺀다)
-st = lambda s: re.sub(r'[.,?!~\'"…|]', ' ', s).split(); G = open('gen.py').read(); FNS = {'D': ['D_def', 'D_mix', 'D_pred', 'D_attr', 'head', 'tail_'], 'Y': ['Y', 'tail_'], 'N': ['N', 'tail_'], 'U': ['U'], 'L': ['Lr'], 'W': ['Wr'], 'S': ['S'], 'M': ['M', 'tail_'], 'C': ['C']}
+st = lambda s: re.sub(r'[.,?!~\'"…|]', ' ', s).split(); G = open('gen.py').read(); FNS = {'D': ['D_why', 'D_def', 'D_mix', 'D_pred', 'D_attr', 'head', 'tail_'], 'Y': ['Y', 'tail_'], 'N': ['N', 'tail_'], 'U': ['U'], 'L': ['Lr'], 'W': ['Wr'], 'S': ['S'], 'M': ['M', 'tail_'], 'C': ['C']}
 def lits(fn):
     b = re.search(r'\ndef ' + fn + r'\(.*?(?=\n(?:def|from|YES|NO|FN|class|ATTR|WH) ?)', G, re.S).group(0); out = set()
     for t in re.findall(r"f?'((?:[^'\\]|\\.)*)'", b): out |= {w for w in st(re.sub(r'\S*\{[^}]*\}\S*', ' ', t)) if re.fullmatch('[가-힣]+', w)}
@@ -19,7 +19,7 @@ def lits(fn):
 words = {m: set().union(*map(lits, f)) for m, f in FNS.items()}; words['Y'] |= {w for y in gen.YES for w in st(y)}; words['N'] |= {w for y in gen.NO for w in st(y)} | set('못해 않아 않았어 수 없어 있어'.split())
 NG = {gen.f(a, k, e) for a in ('못하', '않') for k in 'va' for e in '다 아 는 고 지 거든 니까 구나 대 는데 네 었어 었는데'.split() if (a, k) != ('못하', 'a')} | {gen.g(('', a, 'v', 1), '는') for a in ('못하', '않')}
 for m in 'DYWMSLUN': words[m] |= NG | {'건', '거구나'}
-words['C'] |= {w for v in FU.values() for r_ in v for w in st(r_)} | set('고 있구나 있어 싶구나 싶어 싫구나 싫어 거구나 거야 안 못 참 거 알아 나도 배웠어 우와 오 앗 저런 더 얘기해 줘 나한테도 들려줘'.split()) | {w for _, rs in CHAT for r in rs for w in st(r) if '{' not in w}
+words['C'] |= {w for v in FU.values() for r_ in v for w in st(r_)} | set('고 있구나 있어 것 같아 같구나 싶구나 싶어 싫구나 싫어 거구나 거야 안 못 참 거 알아 나도 배웠어 우와 오 앗 저런 더 얘기해 줘 나한테도 들려줘'.split()) | {w for _, rs in CHAT for r in rs for w in st(r) if '{' not in w}
 for m in words: words[m] -= {'해', '써', '말해', '설명해줘'} if m not in 'CW' else set()
 words['W'] |= {'줘', '말해', '해', '볼게', '줄게'}; words['D'] |= {'있어'}; words['S'] |= {'끝'}
 words = {m: sorted(w) for m, w in words.items()}; chat = sorted({u for us, _ in CHAT for u in us if '{' not in u})

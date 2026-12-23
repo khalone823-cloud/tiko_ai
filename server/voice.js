@@ -59,7 +59,7 @@ class Voice {
 
   /* ---- 지은 문장 검사: 배운 적 없는 말이나 뒤집힌 말이면 버린다 ---- */
   check(mode, x, y) {
-    if (!y || y.length < 2 || /\s{2}|\s[.,!?]|네가 배운/.test(y)) return false; const strip = w => w.replace(/[.,?!~'"…]/g, ''), seg = x.split('|'), facts = mode === 'L' ? seg : seg.slice(1), lex = this.words[mode], F = facts.map(s => { const f = parse(s); if (!f) return null; const pw = f.p.split(' ').map(strip); let v = pw[pw.length - 1]; if (/^(못|않|아니|아닙)/.test(v) && pw.length > 1) v = pw[pw.length - 2]; return { s: f.s, p: f.p, vals: f.vals, cop: f.cop, v }; }).filter(Boolean);
+    if (!y || y.length < 2 || /\s{2}|\s[.,!?]|네가 배운|다아(?=[\s.,!?]|$)/.test(y)) return false; const strip = w => w.replace(/[.,?!~'"…]/g, ''), seg = x.split('|'), facts = mode === 'L' ? seg : seg.slice(1), lex = this.words[mode], F = facts.map(s => { const f = parse(s); if (!f) return null; const pw = f.p.split(' ').map(strip); let v = pw[pw.length - 1]; if (/^(못|않|아니|아닙)/.test(v) && pw.length > 1) v = pw[pw.length - 2]; return { s: f.s, p: f.p, vals: f.vals, cop: f.cop, v }; }).filter(Boolean);
     const src = seg.flatMap(s => bare(s).split(' ')).map(strip).filter(Boolean), nouns = new Set(src.flatMap(w => [w, split(w)[0]])); F.forEach(f => f.vals.forEach(v => v.split(' ').forEach(w => nouns.add(w)))); nouns.delete('');
     const verbs = mode === 'C' ? [...src, this.topic(seg[0]).v] : [...F.filter(f => !f.cop).map(f => f.v), ...(/(이야|야|뭐|뭐야)\??$/.test(seg[0]) ? [] : [strip(bare(seg[0]).split(' ').pop())])], NE = /^(이|가|은|는|을|를|의|도|와|과|랑|이랑|로|으로|에|에서|야|이야|이지|지|이래|래|이고|고|인데|이니까|니까|이라서|라서|이라고|라고|이구나|구나|이었구나|였구나|이라니|라니|이거든|거든|면|이면|이기도|기도|처럼|보다|이겠네|겠네|이|만|들|까지|이라는|라는|이었어|였어|한테|에게|에는|에서는|에게는|이나|나|이는|이가|이의|이도|이랑은)?$/;
     const exact = w => nouns.has(w) || nouns.has(split(w)[0]) || [...nouns].some(n => w.startsWith(n) && NE.test(w.slice(n.length)));
@@ -67,18 +67,25 @@ class Voice {
     for (let i = 1; i < ws.length; i++) { const [a, j] = split(ws[i - 1]); if (ws[i] === ws[i - 1] || i > 2 && ws[i] === ws[i - 2] && ws[i - 1] === ws[i - 3]) return false; if (/^(은|는|이|가)$/.test(j) && nouns.has(a) && ws[i].startsWith(a) && /^(이|야|라|니|고|인|래|은|는|가|랑|도)/.test(ws[i].slice(a.length))) return false; }
     if (/\d/.test(y) && y.match(/\d+/g).some(d => !x.includes(d))) return false;
     const sens = y.split(/[.!?]+/).map(s => s.trim().split(' ').map(strip).filter(w => w && !lex.has(w)).map(w => split(w)[0].slice(0, 2)).join(' ')).filter(s => s.includes(' ')); if (mode !== 'C' && mode !== 'Y' && new Set(sens).size < sens.length) return false;
-    if (mode === 'C') return this.fits(x, y); if (mode === 'U') return true;
+    if (mode !== 'S') { const seen = new Set(); for (let i = 1; i < ws.length; i++) { const k = ws[i - 1] + ' ' + ws[i]; if (seen.has(k) && !(lex.has(ws[i - 1]) && lex.has(ws[i])) && F.length < 2) return false; seen.add(k); } } if (F.some(f => f.cop && f.vals.some(v => y.includes(v + '는 거') || y.includes(v + '은 거')))) return false;
+    // 재료를 갈래로 착각한 말: "개구리는 올챙이고" / 같은 갈래를 두 번: "양서류고, 게다가 양서류야"
+    if (/[DLWM]/.test(mode)) { const last = s => s.split(' ').pop(), vw = new Set(F.flatMap(f => f.cop ? f.vals.map(last) : [])), sj = new Set(F.map(f => last(f.s))); for (const w of ws) if (!lex.has(w) && !src.includes(w) && !verbs.some(v => conj(v, w))) for (const n of nouns) if (n.length > 1 && !vw.has(n) && w.startsWith(n) && /^(이야|야|이고|고|인데|이래|래|이지|지|이거든|거든|이라|라|이구나|구나|이네|네)/.test(w.slice(n.length)) && ![...vw].some(v => v.length > 1 && w.startsWith(v))) return false; if (mode === 'D') for (const v of vw) if (v.length > 1 && ![...sj].some(s => s.includes(v)) && F.filter(f => f.p.includes(v)).length < y.split(v).length - 1) return false; }
+    // 어미가 떨어져 나간 말: "빨아들이"
+    const cut = v => { const m = v.match(/^(.*)([가-힣])다$/), c = m && m[2].charCodeAt(0) - 0xac00; return m && c % 28 === 4 && [8, 13, 18, 20].includes(c % 588 / 28 | 0) ? m[1] + String.fromCharCode(0xac00 + c - 4) : null; }; if (F.some(f => !f.cop && ws.includes(cut(f.v)))) return false;
+    if (mode === 'C') return this.fits(x, y); if (mode === 'U') return /모르|몰라|안 배|못 배|처음|아직|여기까지|까진/.test(y);
     // 주어가 바뀌지 않았는지: "고래는 날지 못해"처럼 남의 특징을 붙이면 버린다
     if (mode !== 'Y') { const S = new Set(F.map(f => f.s)); if (S.size > 1) { let cur = F[0].s; const last = s => s.split(' ').pop(); for (const w of ws) { const [a, j] = split(w); const hit = [...S].find(s => last(s) === a && /^(은|는|이|가|도)$/.test(j) || last(s) === w && mode === 'M'); if (hit) { cur = hit; continue; } const at = F.filter(f => !f.cop && f.p.includes(' ') && split(f.p.split(' ')[0])[0] === a); if (at.length && !at.some(f => f.s === cur)) return false; const mv = F.filter(f => !f.cop && conj(f.v, w)); if (mv.length && !lex.has(w) && !mv.some(f => f.s === cur)) return false; const mc = F.filter(f => f.cop && f.vals.some(v => w.startsWith(last(v)))); if (mc.length && !mc.some(f => f.s === cur)) return false; } } }
     const neg = s => (s.replace(/배운 거 까먹지 않았어|잊지 않을게|멋지지 않아|울지 않고|^\s*(아니야?|아닐걸|그건 아니야)[?,.! ]+/g, '').match(/아니|아닙|않|못|없/g) || []).length, nf = facts.reduce((n, s) => n + (neg(s) > 0), 0), ny = neg(y); if (!nf && ny || nf && !ny && mode !== 'W' && mode !== 'S' && !(mode === 'D' && facts.length > 1 && !neg(facts[0]))) return false;
     if (mode === 'Y' && /^아니/.test(y) || mode === 'N' && !/^(아니|아닐|그건 아)/.test(y)) return false;
     const said = f => f.cop && f.vals.length ? f.vals.some(v => y.includes(v) || y.includes(v.replace(/이$/, ''))) : ws.some(w => conj(f.v, w)); let n = 0; for (const f of F) if (said(f)) n++;
     for (const f of F) if (said(f) && !f.cop && neg(f.p) && !ny) return false;
-    if (mode === 'D') return n > 0 || F.length === 1 && bare(y).length < 24 && y.includes(F[0].s.split(' ').pop()) && /^(누가|뭐가|누구|\S+(은|는|이|가)? 누구의)|(은|는|이|가) 뭐야/.test(seg[0]);
+    // 뜻을 뭉텅 잘라 먹지 않았는지: "새로 만들어 내는 인공지능" → "인공지능"
+    if (mode === 'D') for (const f of F) if (said(f)) { const pw = f.p.split(' ').map(strip).filter(Boolean), has = w => y.includes(split(w)[0]) || y.includes(w.replace(/(이야|야|이다|다|이)$/, '')) || ws.some(z => conj(w, z)); if (pw.filter(has).length < pw.length * .65) return false; }
+    if (mode === 'D') return n > 0 || F.length === 1 && bare(y).length < 24 && y.includes(F[0].s.split(' ').pop()) && /^(누가|뭐가|누구|\S+(은|는|이|가)? 누구의)/.test(seg[0]) || F.length === 1 && !F[0].cop && bare(y).length < 24 && y.includes(F[0].s.split(' ').pop()) && /(은|는|이|가) 뭐야/.test(seg[0]);
     return mode === 'W' || mode === 'S' ? n >= Math.ceil(F.length * .6) : mode === 'Y' ? n > 0 : n === F.length;
   }
   async write(mode, x, fallback, { tries = 7, temp = .9, rnd = Math.random, avoid } = {}) {
-    if (mode === 'C') x = x.replace(/(?<=\S) 죽겠(다|어)(?=$|[\s|~!.])/, '').replace(/재밌/g, '재미있').replace(/맛잇/g, '맛있'); if (x.length > 150) return fallback; const m = await this.encode(mode, x);
+    if (mode === 'C') x = x.replace(/(^| )새 (?=[^\s|]+ [^\s|]+)/, '$1').replace(/(?<=\S) 죽겠(다|어)(?=$|[\s|~!.])/, '').replace(/재밌/g, '재미있').replace(/맛잇/g, '맛있'); if (x.length > 150) return fallback; const m = await this.encode(mode, x);
     for (let i = 0; i < tries; i++) { const y = await this.decode(m, Math.max(.3, temp - i * .12), rnd); if (y !== avoid && this.check(mode, x, y)) return y; }
     return fallback;
   }
@@ -116,7 +123,7 @@ const NOW = /^(오늘|어제|내일|지금|방금|아까|요즘|주말|이따|�
 const SOS = /죽고 ?싶|자살|자해|죽을래|살기 ?싫|사라지고 ?싶|죽어버리/;
 const SOSTEXT = '그 말을 들으니 많이 걱정돼. 지금 정말 힘들구나. 나는 작은 AI라서 큰 힘이 못 되지만, 너는 혼자 견디지 않아도 돼. 지금 바로 가까운 어른이나 믿는 사람에게 말해 줘. 한국이라면 109번으로 전화하면 언제든 이야기를 들어 줘. 당장 위험하면 119에 전화해 줘.';
 function subjects(T, t) {                             // 말 속에 나온, 티코가 아는 것들
-  const ws = bare(t).split(' '), out = []; for (let i = 0; i < ws.length; i++) for (let n = Math.min(3, ws.length - i); n > 0; n--) { const s = ws.slice(i, i + n).join(' '), c = [s, split(s)[0], s.replace(/(에|에게)$/, '')]; const k = c.map(v => T.key(v)).find(v => T.items.some(it => it.key === v)); if (k && !out.includes(k)) { out.push(k); i += n - 1; break; } } return out;
+  const ws = bare(t).replace(/(^| )새 (?=[^\s]+ [^\s]+)/, '$1').split(' '), out = []; for (let i = 0; i < ws.length; i++) for (let n = Math.min(3, ws.length - i); n > 0; n--) { if (n > 1 && ws.slice(i, i + n - 1).some(w => /^(이랑|랑|하고|와|과|은|는|이|가)$/.test(split(w)[1]) && T.byKey.has(T.key(split(w)[0])))) continue; const s = ws.slice(i, i + n).join(' '), c = [s, split(s)[0], s.replace(/(에|에게)$/, '')]; const k = c.map(v => T.key(v)).find(v => T.byKey.has(v)); if (k && !out.includes(k)) { out.push(k); i += n - 1; break; } } return out;
 }
 const pick = (a, n) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a.slice(0, n); };
 /* 지어 달라는 부탁(이야기·글·비교)이면 재료를 골라 준다 */
@@ -141,6 +148,7 @@ function asFact(q, a) {
   const s = m[1].replace(/^티코야 /, ''), v = bare(a).replace(/^(그건|그거는|그것은|바로) /, ''), pv = parse(v), t = pv && pv.s.includes(s) ? null : `${s}${tail(s) ? '은' : '는'} ${v}`; return t && parse(t) ? t : null;
 }
 const FALL = () => ['그렇구나! 더 얘기해 줘.', '오, 그랬구나! 그래서 어떻게 됐어?', '그랬구나! 그 얘기 더 듣고 싶어.'][Math.random() * 3 | 0];
+B.Tico.prototype.conj = conj;
 const out = { Voice, FALL, plan, wish, subjects, asFact, conj, NOW, SOS, SOSTEXT };
 if (typeof module === 'object') module.exports = out; else root.TicoVoice = out;
 })(globalThis);
