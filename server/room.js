@@ -1,7 +1,7 @@
 'use strict';
 /* 서버 전체에 티코는 하나. 학습도 대답도 서버가 해서 모두가 같은 티코를 본다. */
 const { randomBytes } = require('crypto');
-const { plan, wish, subjects, asFact, NOW, SOS, SOSTEXT } = require('./voice');
+const { plan, wish, subjects, asFact, FALL, NOW, SOS, SOSTEXT } = require('./voice');
 const { Tico, SEEDS, clean, bare, parse, isQuestion, speak, tail } = require('./brain');
 
 const MAX = 3000, SEED = new Set(SEEDS.map(s => s.id));
@@ -35,7 +35,7 @@ function personal(text, name) {
 }
 
 const TALK = [
-  [/^(뭘|뭐|무엇을) (알아|배웠)|(아는|배운) (거|것|게) (다|뭐|전부)/, r => { const s = [...new Set(r.T.items.map(i => i.f ? speak(i.f.s) : i.text))]; return s.length ? `${s.slice(-12).join(', ')}${s.length > 12 ? ' 같은 것들' : ''}에 대해 배웠어. 지식장에서 다 볼 수 있어.` : '아직 아무것도 못 배웠어.'; }],
+  [/^(오늘 |요즘 |지금까지 )?(뭘|뭐|무엇을) (알아|배웠)|(아는|배운) (거|것|게) (다|뭐|전부)/, r => { const s = [...new Set(r.T.items.map(i => i.f ? speak(i.f.s) : i.text))]; return s.length ? `${s.slice(-12).join(', ')}${s.length > 12 ? ' 같은 것들' : ''}에 대해 배웠어. 지식장에서 다 볼 수 있어.` : '아직 아무것도 못 배웠어.'; }],
   [/^(안녕|하이|ㅎㅇ|반가워)/, (r, u) => `안녕, ${u.name}! 난 티코야. 지금 ${r.T.items.length}개 알고 있어.`],
   [/^(고마워|땡큐|ㄱㅅ)/, () => '나야말로 고마워!'],
   [/^(잘했어|똑똑|대단|최고)/, () => '헤헤, 다들 잘 가르쳐 준 덕분이야.'],
@@ -98,7 +98,7 @@ class Room {
   /* ---- 말하기: acts = [[글자, 누를 수 있는 사람(없으면 모두), 함수]] ---- */
   view(m, u) { return { ...m, acts: (m.acts || []).map((a, i) => a.may && !u.admin && !a.may.includes(u.id) ? null : { i, l: a.l }).filter(Boolean) }; }
   say(text, o = {}) {
-    const m = { id: uid(), who: o.u ? o.u.id : 'tico', n: o.u ? o.u.name : '티코', text, steps: o.steps, tag: o.tag, ch: o.ch || this.ch, t: Date.now() };
+    const m = { id: uid(), who: o.u ? o.u.id : 'tico', n: o.u ? o.u.name : '티코', text, steps: o.steps, tag: [o.tag, this.heard?.tag].filter(Boolean).join(' · ') || undefined, ch: o.ch || this.ch, t: Date.now() };
     if (o.acts?.length) { m.acts = o.acts.map(([l, may, f]) => ({ l, may, f })); this.acts.set(m.id, m); if (this.acts.size > 80) { const old = this.acts.keys().next().value; this.acts.get(old).acts = undefined; this.acts.delete(old); this.cast({ t: 'acted', id: old }); } }
     this.log.push(m); const same = this.log.filter(x => x.ch === m.ch); if (same.length > 80) this.log.splice(this.log.indexOf(same[0]), 1);
     for (const u of this.users) u.send({ t: 'say', m: this.view(m, u) }); this.touch();
@@ -106,7 +106,7 @@ class Room {
   act(u, id, i) { const m = this.acts.get(id), a = m?.acts?.[i]; if (!a || a.may && !u.admin && !a.may.includes(u.id)) return; m.acts = undefined; this.acts.delete(id); this.cast({ t: 'acted', id }); this.ch = m.ch; a.f(u); }
   /* 티코의 말: p가 있으면 생성 모델이 문장을 짓고, 없거나 못 지으면 text를 말한다. 순서를 지키려고 한 줄로 세운다. */
   tell(p, text, o = {}, avoid) {
-    const ch = o.ch || this.ch; o = { ...o, ch };
+    const ch = o.ch || this.ch; o = { ...o, ch, tag: [o.tag, this.heard?.tag].filter(Boolean).join(' · ') || undefined };
     if (!this.voice || !p && !this.wait) return this.say(text, o);
     const long = this.wait > 6; this.wait++; if (p && !long) this.cast({ t: 'typing', ch });
     this.line = this.line.then(async () => {
@@ -125,13 +125,14 @@ class Room {
     const rec = this.mk(u, r); if (!rec) return; const c = this.T.conflict(r);
     const extra = near && r.k === 'fact' ? [{ set: this.mk(u, { k: 'pair', q: bare(near), ref: rec.id }) }] : [];
     const said = r.k === 'qa' ? `"${rec.q}"${tail(rec.q) ? '이' : ''}라고 물으면 "${rec.a}"${tail(rec.a) ? '이' : ''}라고 할게.` : r.k === 'alias' ? `${rec.a}랑 ${rec.b}${tail(rec.b) ? '은' : '는'} 같은 말이구나. 외웠어!` : `외웠어! ${speak(rec.text)}.`;
+    const s0 = r.k === 'fact' && parse(rec.text)?.s, tl = s0 && !s0.includes(' ') ? this.T.like(s0) : null, typo = tl && tl[1] >= .84 ? tl[0] : null;
     const done = (ops, t) => {
       const back = ops.map(o => { const id = o.del || o.set.id, b = this.recs.find(x => x.id === id); return b ? { set: b } : { del: id }; });
       this.save(ops); if (r.k === 'qa') this.doneAsk(r.q); if (near) this.doneAsk(near);
       let link = ''; const f = r.k === 'fact' && parse(rec.text); if (f && f.cop && !f.neg) { const n = this.T.chain(f.s).filter(x => x.path.length > 1).pop(); if (n) link = `\n그럼 ${f.s}도 ${n.path[n.path.length - 1].f.vals.slice(-1)[0]}인 거네.`; }
       this.mood('happy', [rec.id]);
       const inf = r.k === 'fact' && f && f.cop && !f.neg ? this.T.chain(f.s).find(x => x.path.length === 2 && x.path[0].id === rec.id) : null, x = inf && inf.path[1].f.vals.slice(-1)[0];
-      this.tell(r.k === 'fact' ? { mode: 'L', x: rec.text + (x ? `|${f.s}${tail(f.s) ? '은' : '는'} ${x}${tail(x) ? '이야' : '야'}` : '') } : null, t + link, { again: false, acts: [['방금 거 취소', [u.id], () => { this.save(back); this.tell(null, '취소했어. 없던 걸로 할게.'); }]] });
+      this.tell(r.k === 'fact' ? { mode: 'L', x: rec.text + (x ? `|${f.s}${tail(f.s) ? '은' : '는'} ${x}${tail(x) ? '이야' : '야'}` : '') } : null, t + link, { again: false, acts: [...(typo ? [[`"${typo}"${tail(typo) && tail(typo) !== 8 ? '으로' : '로'} 고쳐 외우기`, [u.id], p => { this.save(back); this.learn(p, { k: 'fact', text: `${typo}${tail(typo) ? '은' : '는'} ${f.p}` }); }]] : []), ['방금 거 취소', [u.id], () => { this.save(back); this.tell(null, '취소했어. 없던 걸로 할게.'); }]] });
     };
     if (!c) return done([{ set: rec }, ...extra], said);
     this.mood('huh', [c.id]); const old = c.rec, seed = SEED.has(old.id), who = !seed && old.by !== u.id && old.n ? `${old.n}${tail(old.n) ? '이' : '가'} ` : '';
@@ -151,16 +152,19 @@ class Room {
   undo(u) { if (!u.back) return; const b = u.back; u.back = null; if (!this.full(u, b.filter(o => o.set).length)) this.save(b); }
 
   answer(u, q) {
+    const h = this.heard;
     const r = this.T.ask(q), has = i => this.T.items.some(x => x.id === i);
-    if (r.type === 'answer') { this.mood('happy', r.used); return this.tell(plan(q, r, this.T), r.text, { steps: r.steps, acts: [['잘했어!', null, p => this.good(p, q, r)], ['틀렸어', null, p => { this.ch = 'teach'; this.setPend(p, q); this.mood('huh'); this.say(`앗, ${p.name}! 그럼 "${bare(q)}"에 뭐라고 대답하면 돼?`); }]] }); }
+    if (r.type === 'answer') { this.mood('happy', r.used); return this.tell(plan(q, r, this.T), r.text, { steps: r.steps, acts: [['잘했어!', null, p => { if (h?.sure) this.same(p, h.sure); this.good(p, q, r); }], ...(h?.sure ? [[`"${h.sure[0][0]}"${tail(h.sure[0][0]) ? '은' : '는'} 다른 말이야`, null, () => this.answer(u, h.raw)]] : []), ['틀렸어', null, p => { this.ch = 'teach'; this.setPend(p, q); this.mood('huh'); this.say(`앗, ${p.name}! 그럼 "${bare(q)}"에 뭐라고 대답하면 돼?`); }]] }); }
     this.mood('huh', r.used); this.addAsk(u, q);
-    this.tell(plan(q, r, this.T), r.text, { again: false, acts: [...(r.guess || []).map(g => [g.text, null, p => { if (!has(g.id) || this.full(p)) return; this.save([{ set: this.mk(p, { k: 'pair', q: bare(q), ref: g.id }) }]); this.doneAsk(q); this.mood('happy', [g.id]); this.say('아하! 그렇게 물어도 이 얘기구나. 배웠어.'); }]), ['내가 가르쳐 줄게', null, p => { this.ch = 'teach'; this.setPend(p, q); this.say(`좋아, ${p.name}! "${bare(q)}"의 답을 알려 줘.`); }]] });
+    this.tell(plan(q, r, this.T), r.text, { again: false, acts: [...(h?.maybe || []).map(([a, b]) => [`혹시 "${b}"?`, null, p => { this.same(p, [[a, b]]); this.question(p, h.raw.replace(a, b)); }]), ...(r.guess || []).map(g => [g.text, null, p => { if (!has(g.id) || this.full(p)) return; this.save([{ set: this.mk(p, { k: 'pair', q: bare(q), ref: g.id }) }]); this.doneAsk(q); this.mood('happy', [g.id]); this.say('아하! 그렇게 물어도 이 얘기구나. 배웠어.'); }]), ['내가 가르쳐 줄게', null, p => { this.ch = 'teach'; this.setPend(p, q); this.say(`좋아, ${p.name}! "${bare(q)}"의 답을 알려 줘.`); }]] });
   }
   /* 답을 칭찬하면 긴가민가했던 말투를 확실히 익힌다 */
   good(u, q, r) {
     const it = this.T.items.find(x => x.id === r.used[0]); if (r.soft && r.used.length === 1 && it && !it.asks.includes(bare(q)) && !this.full(u)) this.save([{ set: this.mk(u, { k: 'pair', q: bare(q), ref: it.id }) }]);
     u.cared = 0; this.care(u, 'praise');
   }
+  /* 푕괸 = 펭귄: 확인받은 비슷한 말은 같은 말로 외운다 */
+  same(u, L) { const o = L.filter(([a, b]) => a !== b && !this.T.alias.has(this.T.last(a))).map(([a, b]) => ({ set: this.mk(u, { k: 'alias', a, b }) })).filter(x => x.set); if (o.length && !this.full(u, o.length)) this.save(o); }
   forget(u, b) {
     const m = b.match(/^(.+?)(?:에 대한 거|에 대해서?|는 거|은|는|을|를)?\s(?:다 |전부 )?(?:잊어|까먹어|지워)(?:줘|버려| 줘)?$/); if (!m) return false;
     const s = personal(m[1], u.name), k = this.T.key(s), h = this.T.items.filter(i => i.key === k || i.k === 'qa' && this.T.key(i.text) === k || bare(i.text) === bare(s)).map(i => i.rec);
@@ -168,9 +172,9 @@ class Room {
     const n = this.drop(u, h); this.say(n ? `${s}에 대해 배운 ${n}개를 잊었어.${n < h.length ? ' 나머지는 다른 친구가 가르친 거라 남겨 뒀어.' : ''}` : '그건 가르쳐 준 친구나 관리자만 잊게 할 수 있어.'); return true;
   }
   chat(u, t, sure) {
-    const ks = subjects(this.T, t), its = this.T.items.filter(i => i.key && ks.includes(i.key) && i.f && !i.f.s.includes(' ')), it = its[Math.random() * its.length | 0]; this.mood('happy', it ? [it.id] : []);
+    const ks = subjects(this.T, t), its = this.T.items.filter(i => i.key && ks.includes(i.key) && i.f && !i.f.s.includes(' ')), it = Math.random() < .5 ? its[Math.random() * its.length | 0] : null; this.mood(this.voice?.topic(t).sad ? 'huh' : 'happy', it ? [it.id] : []);
     const acts = !sure && bare(t).split(' ').length > 2 ? [['이 말 외워 둬', [u.id], () => this.learn(u, { k: 'fact', text: bare(personal(t, u.name)) })]] : [];
-    this.tell({ mode: 'C', x: (bare(t).replace(/^티코야?,? +| +티코야?$/g, '') || bare(t)).replace(/\|/g, ' ').slice(0, 60) + (it && !sure ? '|' + it.text : '') }, '그렇구나! 더 얘기해 줘.', { again: false, acts });
+    this.tell({ mode: 'C', x: (bare(t).replace(/^티코야?,? +| +티코야?$/g, '') || bare(t)).replace(/\|/g, ' ').slice(0, 60) + (it && !sure ? '|' + it.text : '') }, FALL(), { again: false, acts });
   }
   hear(u, raw, ch) {
     const t = clean(raw).slice(0, 500), b0 = bare(t); if (!b0) return; this.ch = ch;
@@ -200,8 +204,13 @@ class Room {
   }
   /* 질문 탭: 묻고, 부탁하고, 수다 떨기. 여기서는 아무것도 외우지 않는다 */
   question(u, t) {
+    const lex = this.voice?.words.C, c = this.voice ? this.voice.isChat(t) : 0, f = c >= .6 ? null : this.T.fix(t, w => !!lex?.has(w)), sure = f?.sure.length ? f.sure : null;
+    this.heard = sure || f?.maybe.length ? { raw: personal(t, u.name), sure, maybe: f.maybe, tag: sure ? sure.map(([a, b]) => `"${a}"${tail(a) ? '을' : '를'} "${b}"${tail(b) && tail(b) !== 8 ? '으로' : '로'} 알아들었어`).join(', ') : '' } : null;
+    try { this.reply2(u, f ? f.text : t); } finally { this.heard = null; }
+  }
+  reply2(u, t) {
     const b0 = bare(t), p = personal(t, u.name), b = bare(p), top = this.T.search(b)[0], r = this.T.readTeach(p), qn = isQuestion(t);
-    const w = this.voice && wish(this.T, p); if (w) { this.mood('happy', w.used.map(i => i.id)); return this.tell({ mode: w.mode, x: [b0.slice(0, 40), ...w.used.map(i => i.text)].join('|') }, w.text, { tag: w.story ? '지어낸 이야기' : undefined }); }
+    const w = this.voice && wish(this.T, p), hm = this.heard?.maybe || []; if (w?.unknown) { this.mood('huh'); return this.say(`${w.unknown}? 아직 몰라서 이야기를 못 지어. 먼저 가르쳐 줘!`, { acts: hm.map(([a, b]) => [`혹시 "${b}"?`, null, q => { this.same(q, [[a, b]]); this.question(q, t.replace(a, b)); }]) }); } if (w) { this.mood('happy', w.used.map(i => i.id)); return this.tell({ mode: w.mode, x: [b0.slice(0, 40), ...w.used.map(i => i.text)].join('|') }, w.text, { tag: w.story ? '지어낸 이야기' : undefined }); }
     if (top && top.cov >= 1.4) return this.answer(u, p);
     const known = subjects(this.T, p).length, like = this.voice ? this.voice.isChat(t) : 0;
     const s = (this.voice ? TALK.slice(0, 1) : TALK).find(x => x[0].test(b0)); if (s && (!r || qn) && t.length < 20) { this.mood('happy'); return this.say(s[1](this, u)); }

@@ -35,6 +35,18 @@ function simWord(a, b) {
   return Math.max(pre, lev >= .78 ? lev : 0);
 }
 
+/* 비슷한 소리: 바꿔 쓰기 쉬운 자모는 조금만 다른 것으로 친다 */
+const SOUND = new Map(), group = (base, sets, c) => sets.forEach(g => [...g].forEach(a => [...g].forEach(b => { if (a !== b) SOUND.set(cj(base, a) + cj(base, b), c); }))), LJ = 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ', VJ = 'ㅏㅐㅑㅒㅓㅔㅕㅖㅗㅘㅙㅚㅛㅜㅝㅞㅟㅠㅡㅢㅣ', TJ = ['', ...'ㄱㄲㄳㄴㄵㄶㄷㄹㄺㄻㄼㄽㄾㄿㅀㅁㅂㅄㅅㅆㅇㅈㅊㅋㅌㅍㅎ'], cj = (b, c) => b === 'L' ? String.fromCharCode(0x1100 + LJ.indexOf(c)) : b === 'V' ? String.fromCharCode(0x1161 + VJ.indexOf(c)) : String.fromCharCode(0x11a7 + TJ.indexOf(c));
+group('L', ['ㄱㄲㅋ', 'ㄷㄸㅌ', 'ㅂㅃㅍ', 'ㅅㅆ', 'ㅈㅉㅊ'], .3); group('L', ['ㅇㅎ', 'ㄴㄹ', 'ㅅㅈㅊ', 'ㄴㄷ'], .7);
+group('V', ['ㅓㅗ', 'ㅡㅜ', 'ㅡㅓ', 'ㅏㅓ', 'ㅐㅣ', 'ㅗㅜ', 'ㅏㅐ', 'ㅓㅔ', 'ㅖㅕ'], .6); group('V', ['ㅐㅔㅒㅖ', 'ㅙㅚㅞㅟ', 'ㅟㅣㅢ', 'ㅏㅑ', 'ㅓㅕ', 'ㅗㅛ', 'ㅜㅠ', 'ㅏㅘ', 'ㅓㅝ', 'ㅡㅢ', 'ㅔㅚㅞ', 'ㅐㅙ'], .25);
+group('T', ['ㄱㄲㅋㄳㄺ', 'ㄷㅅㅆㅈㅊㅌㅎ', 'ㅂㅍㅄㄿ', 'ㄴㄵㄶ', 'ㄹㄼㅀㄽㄾ', 'ㅁㄻ'], .2); group('T', ['ㄴㅁㅇ'], .5);
+function soundSim(a, b) {
+  const F = c => c >= '\u11a8' && c <= '\u11c2' ? .6 : 1; let row = [0]; for (let j = 1; j <= b.length; j++) row[j] = row[j - 1] + F(b[j - 1]);
+  for (let i = 1; i <= a.length; i++) { let d = row[0]; row[0] += F(a[i - 1]); for (let j = 1; j <= b.length; j++) { const t = row[j], x = a[i - 1], y = b[j - 1]; row[j] = Math.min(t + F(x), row[j - 1] + F(y), d + (x === y ? 0 : SOUND.get(x + y) ?? 1.1)); d = t; } }
+  return 1 - row[b.length] / Math.max(a.length, b.length);
+}
+const josa = (w, j) => { const P = [['은', '는'], ['이', '가'], ['을', '를'], ['과', '와'], ['으로', '로'], ['이랑', '랑']], p = P.find(x => x.includes(j)); return p ? (j === '으로' || j === '로') && tail(w) === 8 ? '로' : p[tail(w) ? 0 : 1] : j; };
+
 /* ---------- 문장 읽기 ---------- */
 const WH = /^(뭐|뭘|뭔|무엇|무슨|누구|누가|어디|언제|왜|몇|어떻게|어떤|얼마|어느|어때)/;
 const WHPICK = /^(무슨|어떤|어느|몇)$/;
@@ -132,7 +144,7 @@ class Tico {
     }
     for (const p of pairs) { const it = by.get(p.ref); if (it) it.asks.push(p.q); }
     this.df = new Map(); for (const it of this.items) for (const w of new Set(it.toks)) this.df.set(w, (this.df.get(w) || 0) + 1);
-    this.vecs = null;
+    this.vecs = null; this.voc = null;
   }
   canon(w) { let g = 0; while (this.alias?.has(w) && g++ < 5) w = this.alias.get(w); return w; }
   last(w) { w = clean(w).toLowerCase(); return w.endsWith('이') && w.length > 1 && tail(w.slice(0, -1)) ? w.slice(0, -1) : w; }
@@ -145,6 +157,26 @@ class Tico {
   }
   idf(w) { return Math.log(1 + (this.items.length + 1) / ((this.df.get(w) || 0) + .5)); }
   cover(q, d) { let a = 0, z = 0; q.forEach((w, i) => { const g = this.idf(w); let b = 0; for (const x of d) b = Math.max(b, simWord(w, x)); if (b >= (i === q.length - 1 && i && VERB.test(w) ? .39 : .68)) a += g * (b >= .39 && b < .68 ? .9 : b); z += g; }); return z ? a / z : 0; }
+
+  /* 소리·모양이 비슷한 낱말 찾기: 푕괸 → 펭귄 */
+  vocab() {
+    if (!this.voc) { this.voc = new Map(); const add = w => { if (/^[가-힣a-z0-9]{2,}$/i.test(w) && !this.voc.has(w)) this.voc.set(w, jamo(w)); };
+      for (const it of this.items) { const ws = bare(it.text).split(' '); if (it.f) { it.f.s.split(' ').forEach((w, i, a) => add(i < a.length - 1 ? stem(w) : w)); it.f.vals.slice(-1).forEach(v => v.split(' ').forEach(w => add(stem(w)))); } ws.forEach(w => { const [a, j] = split(w); if (j && !isMod(a)) add(a); }); }
+      for (const [a, b] of this.alias) { add(a); add(b); } }
+    return this.voc;
+  }
+  like(w) {                                           // → [가장 비슷한 낱말, 비슷한 정도] (이미 아는 말이면 null)
+    const V = this.vocab(); if (w.length < 2 || V.has(w) || V.has(this.last(w)) || [...V.keys()].some(k => w.startsWith(k) || this.last(k) === this.last(w))) return null; const j = jamo(w); let best = null, s1 = 0, s2 = 0;
+    for (const [k, kj] of V) { if (Math.abs(kj.length - j.length) > 3) continue; const s = soundSim(j, kj); if (s > s1) { s2 = s1; s1 = s; best = k; } else if (s > s2) s2 = s; }
+    return best && s1 >= .75 && s1 - s2 > .04 ? [best, s1] : null;
+  }
+  fix(text, skip = () => false) {                     // 모르는 낱말을 아는 낱말로 고쳐 읽기
+    const sure = [], maybe = []; let t = clean(text).replace(/(^|\s|이|가|은|는)(모|머|뭬|무ㅓ)(야|얌|예요|에요|지|냐)(?=$|[\s?!.~])/g, '$1뭐$3');
+    t = t.split(' ').map((w, i, all) => { const m = w.match(/^(.*?)([?？!.,~]*)$/), c = m[1], [a, js] = split(c); if (WH.test(c) || FILL.test(c) || skip(c)) return w;
+      let h = this.like(c), end = ''; if (js) { const g = this.like(a); if (g && (!h || g[1] >= h[1] - .05)) { h = g; end = js; } else if (!g && (this.vocab().has(a) || this.vocab().has(this.last(a)))) return w; }
+      if (!h || i === all.length - 1 && i > 0 && VERB.test(c) && h[1] < .9) return w; (h[1] >= .84 ? sure : maybe).push([js && end ? a : c, h[0]]); if (h[1] < .84) return w; return h[0] + josa(h[0], end) + m[2]; }).join(' ');
+    return { text: t, sure, maybe };
+  }
 
   /* 검색: 단어 겹침 + 신경망 */
   search(q) {
