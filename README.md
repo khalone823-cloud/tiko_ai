@@ -1,0 +1,35 @@
+# 티코 교실
+
+친구들과 같은 교실에 들어가 함께 가르치는 작은 AI 티코. 외부 AI API를 쓰지 않고, 서버 안의 작은 신경망(숫자 약 26만 개)이 가르칠 때마다 다시 학습한다.
+
+## Render에 올리기
+
+1. [Render](https://dashboard.render.com)에서 **New → Blueprint**를 고르고 이 저장소를 연결한다. `render.yaml`이 나머지를 정해 준다.
+   (또는 **New → Web Service**: Build `npm install`, Start `npm start`)
+2. 배포가 끝나면 나오는 주소를 열어 교실을 만들고, **초대하기** 링크를 친구에게 보낸다.
+
+## 지식 저장
+
+| 설정 | 저장되는 곳 |
+| --- | --- |
+| 아무것도 안 함 | 서버 파일. 무료 서버는 잠들거나 다시 배포되면 지워진다. 그때는 교실에 왔던 친구가 다시 들어올 때 그 브라우저의 사본으로 되살린다. |
+| 환경 변수 `DATABASE_URL` | Postgres. 서버가 꺼져도 남는다. |
+| 환경 변수 `DATA_DIR` | Render 유료 디스크 등 지워지지 않는 폴더 |
+
+Render의 무료 Postgres는 만든 지 30일 뒤 만료되므로, 오래 쓰려면 유료로 올리거나 다른 곳의 Postgres 주소를 `DATABASE_URL`에 넣는다.
+
+## 내 컴퓨터에서 켜기
+
+```
+npm install
+npm start      # http://localhost:3000
+npm test
+```
+
+## 구조
+
+- `server/brain.js`: 한국어 문장 읽기, 신경망 학습, 이어서 생각하기
+- `server/room.js`: 교실 하나(= 티코 하나)의 대화, 권한, 저장할 기록
+- `server/index.js`: 웹 서버와 WebSocket
+- `server/store.js`: Postgres 또는 파일 저장
+- `public/`: 화면

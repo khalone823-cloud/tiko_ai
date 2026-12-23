@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8">
+<title>티코 교실</title>
+<meta name="description" content="친구들과 같은 교실에서 함께 가르치는 작은 AI 티코">
+<link rel="icon" href="tico-happy.png">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;600&family=Jua&display=swap">
+<style>
+:root{color-scheme:light dark;--stage:light-dark(#ffd23f,#4a3606);--ink:light-dark(#2b1a0e,#fff1d0);--bg:light-dark(#fff,#1a1410);--soft:light-dark(#fff3cc,#2f2517);--line:light-dark(#e6d6ae,#4b3d28);--mute:light-dark(#6d5a45,#c4b196);--red:light-dark(#d93a20,#ff7257);--onred:light-dark(#fff,#2b0d06)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;display:grid;grid-template-columns:minmax(300px,42%) minmax(0,1fr);grid-template-rows:minmax(0,1fr);overflow:hidden;word-break:keep-all;overflow-wrap:anywhere}
+h1,h2,.big{font-family:Jua,"IBM Plex Sans KR",sans-serif;font-weight:400;line-height:1.05;margin:0}
+button,input,textarea{font:inherit;color:inherit}
+button{min-height:44px;border:0;border-radius:12px;padding:8px 16px;background:var(--soft);cursor:pointer}
+button.go{background:var(--red);color:var(--onred);font-weight:600}
+button:disabled{opacity:.45;cursor:default}
+input,textarea{width:100%;min-height:46px;border:2px solid var(--line);border-radius:12px;background:var(--bg);padding:9px 13px}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+[hidden]{display:none!important}
+@media(max-width:759px){body{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+#stage{background:var(--stage);display:flex;flex-direction:column;padding:24px 28px;gap:8px}
+#stage h1{font-size:44px}#stage p{margin:0}
+#tico{flex:1 1 0;min-height:0;width:100%}
+#stat{display:flex;gap:28px;align-items:end;flex-wrap:wrap}#stat .big{font-size:32px}#stat span{display:block;font-size:14px}
+#work{min-height:24px;font-size:15px}
+.dot{transition:transform .9s cubic-bezier(.3,1.3,.5,1),opacity .3s}#roomline{display:flex;gap:8px;align-items:center;flex-wrap:wrap}#roomline button{background:var(--bg);min-height:36px;padding:4px 12px;font-size:14px}#rn{font-size:20px}
+#who{display:flex;flex-wrap:wrap;gap:6px;max-height:112px;overflow:auto;font-size:14px}#who span{display:flex;align-items:center;gap:6px;background:var(--bg);border-radius:99px;padding:3px 11px;white-space:nowrap}#who i{width:11px;height:11px;border-radius:50%;border:1px solid #2b1a0e66}#who .off{opacity:.5}
+.dot circle{stroke:#2b1a0e;stroke-opacity:.35;stroke-width:1}.lit circle{stroke:#fff;stroke-opacity:1;stroke-width:4}
+#dots.dim .dot:not(.lit){opacity:.25}
+.face{transition:opacity .15s}#fhuh,.huh #fhappy{opacity:0}.huh #fhuh{opacity:1}
+.think #frame{stroke:#ec4a2f;animation:pulse .5s infinite alternate}@keyframes pulse{to{stroke-opacity:.3}}
+.happy #bot{animation:hop .45s 2}@keyframes hop{50%{transform:translateY(-12px)}}
+@media(max-width:759px){#stage{display:grid;grid-template-columns:136px minmax(0,1fr);padding:8px 16px;column-gap:14px;row-gap:2px;align-content:center}#tico{grid-row:1/5;height:158px}#stage h1{font-size:30px;align-self:end}#stage .sub{display:none}#stat{gap:20px}#stat .big{font-size:24px}#stat span{font-size:13px}#work{font-size:13px;min-height:20px}#who{grid-column:1/-1;flex-wrap:nowrap;padding-bottom:4px;scrollbar-width:none}#who span{flex:none}#rn{font-size:16px}#tico{height:150px}}
+</style>
+<section id="stage" aria-label="티코">
+<h1>티코</h1><p class="sub">친구들과 함께 가르치는 작은 AI. 구슬 색은 가르쳐 준 친구 색이야.</p>
+<div id="roomline" hidden><b class="big" id="rn"></b><button id="copy" title="초대 링크 복사"></button><button id="out">나가기</button></div>
+<svg id="tico" viewBox="0 0 360 360" role="img" aria-label="검은 머리에 빨간 목도리를 한 티코. 둘레에 지식 구슬이 떠 있다">
+<defs><clipPath id="cut"><rect x="68" y="68" width="224" height="224" rx="36"/></clipPath></defs>
+<g id="dots"></g>
+<g id="bot"><rect x="68" y="68" width="224" height="224" rx="36" fill="#fff6d8"/>
+<g clip-path="url(#cut)"><image id="fhappy" class="face" href="tico-happy.png" x="76" y="77" width="208" height="208"/><image id="fhuh" class="face" href="tico-huh.png" x="68" y="68" width="224" height="224"/></g>
+<rect id="frame" x="68" y="68" width="224" height="224" rx="36" fill="none" stroke="#241313" stroke-width="5"/></g></svg>
+<div id="stat"><div><b class="big" id="nk">0</b><span>배운 지식</span></div><div title="단어를 빼고 섞은 질문으로 신경망이 맞는 지식을 찾은 비율"><b class="big" id="sc">–</b><span>바꿔 물어도 맞힌 비율</span></div></div>
+<p id="work" role="status"></p><div id="who" aria-label="교실 친구들"></div>
+</section>
+<style>
+#panel{display:flex;flex-direction:column;height:100%}
+nav{display:flex;gap:4px;padding:12px 20px 0;border-bottom:2px solid var(--line)}nav button{background:none;border-radius:0;padding:8px 14px;margin-bottom:-2px;border-bottom:4px solid transparent}nav button[aria-selected=true]{border-color:var(--red);font-weight:600}
+.view{flex:1;overflow-y:auto;padding:20px}
+#log{display:flex;flex-direction:column;gap:12px}
+.m{max-width:88%;align-self:flex-start;background:var(--soft);border-radius:4px 18px 18px 18px;padding:10px 15px}.m.me{align-self:flex-end;background:var(--ink);color:var(--bg);border-radius:18px 4px 18px 18px}
+.m p{margin:0;white-space:pre-wrap}.m ol{margin:8px 0 0;padding-left:20px;font-size:14px;color:var(--mute)}.acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.acts button{background:var(--bg);border:1px solid var(--line);font-size:14px;padding:6px 12px;text-align:left}
+#bar{padding:10px 20px 14px;border-top:1px solid var(--line)}#bar form{display:flex;gap:8px}#bar form button{flex:none}
+#tips{display:flex;gap:6px;overflow-x:auto;padding-bottom:10px;scrollbar-width:none}#tips button{flex:none;font-size:14px}
+#pend{display:flex;align-items:center;gap:8px;font-size:14px;padding-bottom:6px}#pend span{flex:1}
+@media(max-width:759px){nav,.view,#bar{padding-left:16px;padding-right:16px}nav button{padding:8px 10px}}
+</style>
+<style>
+#lobby form{display:grid;gap:10px;justify-items:start;max-width:440px}#lobby label{width:100%}#lobby label input{margin-top:4px}#code{text-transform:uppercase;letter-spacing:.12em}#err{color:var(--red);font-weight:600;min-height:24px}#past{display:flex;flex-wrap:wrap;gap:8px}
+.m .by{font-size:13px;color:var(--mute);margin:0 0 2px}.m.pal{background:none;border:2px solid var(--line)}.m.me.fr{background:none;color:inherit;border:2px solid var(--ink)}.asks{list-style:none;margin:0;padding:0}.asks li{display:flex;gap:8px;align-items:center;border-bottom:1px solid var(--line);padding:6px 0}.asks span{flex:1}
+</style>
+<main id="panel">
+<div class="view" id="lobby">
+<section><h2>누구야?</h2><form onsubmit="return false"><label>별명<input id="name" maxlength="10" autocomplete="nickname" placeholder="예: 별이"></label></form><p id="err" role="alert"></p></section>
+<section><h2>교실에 들어가기</h2><form id="jf"><label>교실 번호<input id="code" maxlength="5" autocomplete="off" autocapitalize="characters" placeholder="다섯 글자"></label><button class="go">들어가기</button></form></section>
+<section id="pastbox" hidden><h2>전에 갔던 교실</h2><div id="past"></div></section>
+<section><h2>새 교실 만들기</h2><form id="cf"><label>교실 이름<input id="title" maxlength="20" autocomplete="off" placeholder="예: 광물 연구반"></label><button class="go">만들기</button></form></section>
+</div>
+<nav role="tablist" hidden><button role="tab" data-v="chat" aria-selected="true">대화</button><button role="tab" data-v="teach" aria-selected="false">한꺼번에 가르치기</button><button role="tab" data-v="book" aria-selected="false">지식장</button></nav>
+<div class="view" id="chat" hidden><div id="log" aria-live="polite"></div></div>
+<div id="bar" hidden><div id="pend" hidden><span></span><button id="pendx">그만두기</button></div><div id="tips"></div>
+<form id="f"><button type="button" id="to" aria-pressed="false" title="누구에게 말할지 바꾸기">티코에게</button><input id="msg" autocomplete="off" aria-label="티코에게 말하기" placeholder="가르치거나 물어보기"><button class="go">보내기</button></form></div>
+<style>#msg{flex:1}
+.view h2{font-size:25px;margin-bottom:8px}.view section{max-width:680px;margin-bottom:34px}.view section>p{margin:0 0 12px;color:var(--mute)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}.qa{display:grid;gap:8px}
+#prev{margin:10px 0 0;padding:0;list-style:none;font-size:15px}#prev li{padding:5px 0;border-bottom:1px solid var(--line)}
+#list{list-style:none;margin:14px 0;padding:0}#list li{display:flex;gap:6px;align-items:center;border-bottom:1px solid var(--line);padding:6px 0}#list .t{flex:1}#list small{color:var(--mute);display:block}#list button{padding:6px 11px;font-size:14px;flex:none}
+#toast{position:fixed;left:50%;bottom:92px;transform:translateX(-50%);background:var(--ink);color:var(--bg);border-radius:14px;padding:8px 10px 8px 18px;display:flex;gap:12px;align-items:center;max-width:92vw;z-index:5}#toast button{background:var(--bg);color:var(--ink)}
+</style>
+<div class="view" id="teach" hidden>
+<section id="askbox" hidden><h2>티코가 궁금해하는 것</h2><p>아직 아무도 답을 안 가르쳐 준 질문이야.</p><ul class="asks" id="asks"></ul></section>
+<section><h2>글로 가르치기</h2><p>글을 붙여 넣으면 문장마다 지식 하나로 외워. "질문 | 답"이나 "낱말=같은 말"도 한 줄에 하나씩 쓸 수 있어.</p>
+<textarea id="bulk" rows="8" aria-label="가르칠 글" placeholder="물은 100도에서 끓는다.&#10;사과가 영어로 뭐야? | apple&#10;자전거=따릉이"></textarea>
+<div class="row"><button class="go" id="bgo" disabled>가르치기</button><button id="bfile">글 파일 열기</button><input type="file" id="file1" accept=".txt,.md,.csv,.tsv,.json" hidden></div><p style="margin-top:10px">혼자 키우던 티코의 뇌 파일(tico-brain.json)도 열 수 있어.</p></section>
+<section><h2>질문과 답으로 가르치기</h2><p>이렇게 물으면 꼭 이렇게 대답해, 하고 정해 주는 방법이야.</p>
+<form class="qa" id="qaf"><input id="qq" aria-label="질문" placeholder="질문: 우리 반 급훈이 뭐야?"><input id="qans" aria-label="답" placeholder="답: 오늘도 재미있게!"><button class="go" style="justify-self:start">가르치기</button></form></section>
+</div>
+<div class="view" id="book" hidden>
+<h2>지식장</h2><input id="find" type="search" placeholder="지식 찾기" aria-label="지식 찾기"><ul id="list"></ul><p id="more"></p>
+<div class="row"><button id="exp">뇌 저장하기</button><button id="wipe">모두 잊게 하기</button></div>
+<p id="where" style="font-size:14px;color:var(--mute)"></p>
+</div>
+</main><div id="toast" role="status" hidden><span></span><button>되돌리기</button></div>
+<script src="app.js"></script>
+</body></html>
