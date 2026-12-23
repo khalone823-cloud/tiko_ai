@@ -175,6 +175,7 @@ function think(T, raw, ctx, e) {
 }
 
 /* "고래 왜 새끼 낳아?" → "고래는 왜 새끼 낳아?", "일본 수도 어디야?" → "일본의 수도는 어디야?" */
+const lone = (T, c) => !c?.s || !c.doc && !T.chain(c.s).some(n => /(사람|왕|인물|과학자|화가|장군|작곡가|친구|선생님|동생|언니|오빠|형|누나)$/.test(n.key)); // "누구야?"가 앞 이야기의 인물이 아니라 티코를 묻는 말인지
 function addJosa(T, t) {
   if (!isQuestion(t)) return t; const ws = t.trim().split(' '); if (ws.length < 2) return t; const known = s => T.about(T.key(s)).length > 0, bareW = w => !split(w)[1] && /^[가-힣A-Za-z0-9]+$/.test(w);
   if (ws.length > 2 && bareW(ws[0])) for (const a of [ws[1], split(ws[1])[0]]) if (known(`${ws[0]}의 ${a}`)) return `${ws[0]}의 ${eun(a)} ${ws.slice(2).join(' ')}`;
@@ -202,5 +203,5 @@ function parts(T, text) {
 /* 일상에서 흔히 쓰는 낱말: 비슷한 다른 말로 잘못 고치지 않는다 */
 const COMMON = new Set('시 소설 요약 줄거리 주인공 등장인물 결말 느낌 분위기 내용 본문 문단 제목 거기 여기 저기 그거 이거 저거 그건 이건 걔 얘 쟤 그곳 이곳 비교해줘 설명해줘 알려줘 말해줘 영어 한국어 일본어 중국어 외국어 말 글 문장 이름 나이 생일 친구 엄마 아빠 언니 오빠 누나 형 동생 할머니 할아버지 선생님 가족 학교 집 방 밥 물 잠 꿈 돈 약 병 병원 회사 숙제 공부 시험 점수 선물 노래 음악 그림 사진 영상 게임 영화 책 뉴스 날씨 주식 주가 가격 로또 번호 비밀번호 주소 시간 오늘 내일 어제 모레 주말 아침 점심 저녁 기분 마음 감정 생각 기억 거짓말 실수 인터넷 검색 구글 네이버 유튜브 대답 질문 이야기 비교 차이 이유 방법 뜻 종류 예시 크기 무게 색 모양 맛 냄새 소리 숫자 계산 나라 수도 도시 사람 남자 여자 아이 어른 머리 눈 코 입 귀 손 발 배 신발 옷 가방 전화 컴퓨터 로봇 프로그램 개발 성능 기능 취미 특기 소원'.split(' '));
 const common = w => COMMON.has(w) || COMMON.has(split(w)[0]);
-const out = { addJosa, plain, LOST, think, common, parts, members, singles, structure, NUMW }; if (node) module.exports = out; else root.TicoMind = out;
+const out = { addJosa, lone, plain, LOST, think, common, parts, members, singles, structure, NUMW }; if (node) module.exports = out; else root.TicoMind = out;
 })(globalThis);

@@ -2,7 +2,7 @@
 /* 서버 전체에 티코는 하나. 학습도 대답도 서버가 해서 모두가 같은 티코를 본다. */
 const { randomBytes } = require('crypto');
 const { plan, wish, subjects, asFact, FALL, NOW, SOS, SOSTEXT } = require('./voice');
-const { think, parts, common, addJosa } = require('./mind');
+const { think, parts, common, addJosa, lone } = require('./mind');
 const { Talk, unslang } = require('./talk'), TALKER = new Talk(require('./talk.json'));
 const { isText, pack, command, docAsk, report, hints, LONG } = require('./read');
 const { Words, act: chainAct, learnedOf } = require('./chain'); let WORDS = null;
@@ -245,7 +245,7 @@ class Room {
   }
   speakOut(u, r, acts = []) { u.talk = r.state; this.mood(r.sad ? 'huh' : 'happy'); if (r.go) u.send({ t: 'go', tab: 'play' }); this.tell(null, r.say, { tag: r.tag, acts }); return true; }
   question(u, t) {
-    t = unslang(t); if (!u.ctx?.s && /^(누구야|누구세요|이름이? 뭐야|몇 살이야)\??$/.test(t)) t = '너는 ' + t; if (this.feelOut(u, t)) return; t = addJosa(this.T, t); u.talk = { ...(u.talk || {}), know: true, ask: null, offer: null, guess: null, prev: t, act: 'know', said: '' };
+    t = unslang(t); if (lone(this.T, u.ctx) && /^(누구야|누구세요|이름이? 뭐야|몇 살이야)\??$/.test(t)) t = '너는 ' + t; if (this.feelOut(u, t)) return; t = addJosa(this.T, t); u.talk = { ...(u.talk || {}), know: true, ask: null, offer: null, guess: null, prev: t, act: 'know', said: '' };
     const lex = this.voice?.words.C, c = this.voice ? this.voice.isChat(t) : 0, f = c >= .6 ? null : this.T.fix(t, w => !!lex?.has(w) || common(w)), sure = f?.sure.length ? f.sure : null;
     this.heard = sure || f?.maybe.length ? { raw: personal(t, u.name), sure, maybe: f.maybe, tag: sure ? sure.map(([a, b]) => `"${a}"${tail(a) ? '을' : '를'} "${b}"${tail(b) && tail(b) !== 8 ? '으로' : '로'} 알아들었어`).join(', ') : '' } : null;
     try { this.reply2(u, f ? f.text : t); } finally { this.heard = null; }
