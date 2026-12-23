@@ -119,7 +119,7 @@ function plan(q, r, T) {
 /* "다이아몬드가 뭐야?" + "탄소로 된 보석이야" → "다이아몬드는 탄소로 된 보석이야" */
 function asFact(q, a) {
   const m = bare(q).match(/^(.{1,30}?)(?:은|는|이|가)?\s(?:뭐|뭔|무엇|누구|어디|언제|얼마|몇 ?\S{0,2})(?:야|지|이야|인지|게|인가요|예요|이에요|일까|알아|뭐야)?(?: 알아)?$/); if (!m || isQuestion(a) || a.length > 80) return null;
-  const s = m[1].replace(/^티코야 /, ''), v = bare(a).replace(/^(그건|그거는|그것은|바로) /, ''), t = parse(v) ? null : `${s}${tail(s) ? '은' : '는'} ${v}`; return t && parse(t) ? t : null;
+  const s = m[1].replace(/^티코야 /, ''), v = bare(a).replace(/^(그건|그거는|그것은|바로) /, ''), pv = parse(v), t = pv && pv.s.includes(s) ? null : `${s}${tail(s) ? '은' : '는'} ${v}`; return t && parse(t) ? t : null;
 }
 const out = { Voice, plan, wish, subjects, asFact, conj, NOW, SOS, SOSTEXT };
 if (typeof module === 'object') module.exports = out; else root.TicoVoice = out;

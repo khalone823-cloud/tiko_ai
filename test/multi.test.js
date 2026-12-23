@@ -14,7 +14,7 @@ function user(port, name, key = name.repeat(20).replace(/[^\w]/g, '') + Buffer.f
     send: m => ws.send(JSON.stringify(m)), last: t => got.filter(m => m.t === t).pop(),
     async until(f, what) { for (let i = 0; i < 150; i++) { const x = got.find(f); if (x) return x; await wait(20); } throw new Error('기다리다 끝남: ' + what); },
     async enter(m) { await new Promise(r => ws.on('open', r)); o.send({ ...m, name, key }); return o.until(x => x.t === 'welcome' || x.t === 'err', 'welcome'); },
-    async say(text, friend) { const n = got.length; o.send({ t: 'say', text, friend }); await wait(120); return got.slice(n).filter(m => m.t === 'say' && m.m.who === 'tico').pop()?.m; } };
+    async say(text, ch = /\?$|잊어줘$/.test(text) ? 'ask' : 'teach') { const n = got.length; o.send({ t: 'say', text, ch }); await wait(120); return got.slice(n).filter(m => m.t === 'say' && m.m.who === 'tico').pop()?.m; } };
   return o;
 }
 test('나와 너를 이름으로 바꾼다', () => {
@@ -30,10 +30,15 @@ test('여럿이 가르치고, 권한을 지키고, 다시 켜도 기억한다', 
   await a.say('내 이름은 김별이야'); assert.match((await b.say('별이의 이름이 뭐야?')).text, /김별이/);
   // 모르는 질문에 다른 친구가 답한다
   const q = await a.say('흑요석이 뭐야?'); await b.until(m => m.t === 'asks' && m.asks.length === 1, 'asks');
-  const seen = b.got.find(m => m.t === 'say' && m.m.id === q.id).m, act = seen.acts.find(x => x.l === '내가 가르쳐 줄게'); assert.ok(act); assert.ok(!q.acts.some(x => x.l === '내가 가르쳐 줄게'));
+  const seen = b.got.find(m => m.t === 'say' && m.m.id === q.id).m, act = seen.acts.find(x => x.l === '내가 가르쳐 줄게'); assert.ok(act); assert.equal(seen.ch, 'ask');
   b.send({ t: 'act', id: q.id, i: act.i }); await wait(80); await b.say('화산에서 나온 유리야'); assert.equal(a.last('asks').asks.length, 0); assert.match((await a.say('흑요석이 뭐야?')).text, /흑요석은 화산에서 나온 유리야/);
   // 친구끼리 말에는 티코가 끼어들지 않는다
-  assert.equal(await a.say('점심 뭐 먹지?', true), undefined);
+  assert.equal(await a.say('점심은 돈가스야', 'talk'), undefined); assert.equal(b.last('say').m.ch, 'talk'); assert.ok(!a.got.some(m => m.t === 'recs' && m.set.some(r => /돈가스/.test(r.text))));
+  const talk = b.last('say').m.id; b.send({ t: 'rub', id: talk }); await wait(80); assert.ok(!a.last('rubbed')); a.send({ t: 'rub', id: talk }); await b.until(m => m.t === 'rubbed' && m.id === talk, '채팅 지우기');
+  // 질문 탭에서는 외우지 않고, 교육 탭에서 물으면 질문 탭으로 안내한다
+  const n1 = a.got.filter(m => m.t === 'recs').length; await a.say('수달은 물고기야', 'ask'); assert.equal(a.got.filter(m => m.t === 'recs').length, n1); assert.match((await a.say('수달이 뭐야?', 'teach')).text, /질문 탭/); await wait(2500);
+  // 힘든 말에는 본인에게만 답한다
+  const nb = b.got.length; assert.match((await a.say('나 죽고 싶어', 'ask')).text, /109/); assert.ok(!b.got.slice(nb).some(m => m.t === 'say'));
   // 남이 가르친 건 못 지운다 
   assert.match((await b.say('담비 잊어줘')).text, /친구나 관리자만/); const id = a.got.find(m => m.t === 'recs' && m.set[0]?.text === '담비는 포유류야').set[0].id;
   b.send({ t: 'del', id }); b.send({ t: 'wipe' }); b.send({ t: 'edit', id, text: '담비는 새야' }); await wait(100); assert.match((await a.say('담비가 뭐야?')).text, /포유류/);
