@@ -1,5 +1,5 @@
 /* 말뜻 읽기 모델 학습: 말의 갈래(부름·자랑·상상 …)와 기분을 글자·자모 조각으로 배운다.
-   node train/talk.js → server/talk.json */
+   sh train/talk.sh → server/talk.json */
 'use strict';
 const fs = require('fs'), path = require('path'), { feats, DIM } = require('../server/talk'), { SEEDS } = require('../server/brain');
 let seed = 7; const R = () => ((seed = Math.imul(seed ^ seed >>> 15, 2246822519) + 0x6d2b79f5 | 0) >>> 0) / 4294967296, pick = a => a[R() * a.length | 0], S = s => s.trim().split(/\s*\/\s*/);
@@ -74,16 +74,40 @@ const ACTS = Object.keys(D), FEEL = ['없음', 'pos', 'neg'];
 const norm = t => t.replace(/[\s.!?~ㅋㅎㅠㅜ]/g, ''), inP = new Set([...EP, ...SP].map(norm)), inN = new Set([...EN, ...SN].map(norm));
 function feelOf(t, a) { const x = norm(t); for (const s of inN) if (x.includes(s)) return 2; for (const s of inP) if (x.includes(s)) return 1; if (/^(scold|sigh|selfneg|danger|hate|repair|bored)$/.test(a)) return 2; if (/^(praise|thanks|love|laugh|brag)$/.test(a)) return 1; if (/혼냈|화냈|가져갔|놀렸|안 지켰|다쳤|무시했|거짓말했|잃어버|깨뜨|망가/.test(t)) return 2; if (/선물 줬|칭찬해 줬|사 줬|안아|결혼했|도와줬|용돈|받았|찾았|뽑았/.test(t)) return 1; return 0; }
 const J2 = 0; function sample() { const a = pick(ACTS), g = pick(D[a]), t0 = typeof g === 'function' ? g() : pick(g); return [t0, a]; }
-if (require.main === module) {
-  const NA = ACTS.length, W = new Float32Array(DIM * (NA + 3)), G = new Float32Array(DIM * (NA + 3)).fill(1e-6), K = NA + 3, steps = +process.argv[2] || 600000; let hit = 0, los = 0;
-  const heavy = { event: 3, know: 4, state: 2, advice: 1.5, imagine: 2, opinion: 2, teach: 1.5 }, bag = ACTS.flatMap(a => Array(Math.round((heavy[a] || 1) * 2)).fill(a));
-  for (let s = 1; s <= steps; s++) {
-    const a = pick(bag), gens = D[a], g = pick(gens), base = typeof g === 'function' ? g() : pick(g), t = vary(base, a), y = ACTS.indexOf(a), f = feelOf(base, a), X = feats(t).filter(() => R() > .15), z = new Float64Array(K); if (!X.length) continue; const v = 1 / Math.sqrt(X.length);
-    for (const i of X) for (let k = 0; k < K; k++) z[k] += W[i * K + k] * v; const sm = (lo, hi) => { let m = -1e9, q = 0; for (let k = lo; k < hi; k++) m = Math.max(m, z[k]); for (let k = lo; k < hi; k++) q += z[k] = Math.exp(z[k] - m); for (let k = lo; k < hi; k++) z[k] /= q; }; sm(0, NA); sm(NA, K);
-    let b = 0; for (let k = 1; k < NA; k++) if (z[k] > z[b]) b = k; hit += b === y; los -= Math.log(z[y] + 1e-9); z[y] -= 1; z[NA + f] -= 1; const lr = .12 * (1 - s / steps) + .004;
-    for (const i of X) for (let k = 0; k < K; k++) { const g = z[k] * v + 2e-5 * W[i * K + k], j = i * K + k; G[j] += g * g; W[j] -= lr * g / Math.sqrt(G[j]); }
-    if (s % 100000 === 0) { console.log(s, (hit / 1000).toFixed(1) + '%', (los / 1e5).toFixed(3)); hit = los = 0; }
-  }
-  let mx = 0; for (const w of W) mx = Math.max(mx, Math.abs(w)); const q = Int8Array.from(W, w => Math.round(w / mx * 127)); fs.writeFileSync(path.join(__dirname, '../server/talk.json'), JSON.stringify({ acts: ACTS, scale: mx / 127, data: Buffer.from(q.buffer).toString('base64') })); console.log('저장', DIM * K, mx.toFixed(2));
+
+/* ---------- 문장 틀(corpus.txt) 펼치기 ---------- */
+const SLOT = {
+  n: S('연필/지우개/가방/신발/모자/휴대폰/이어폰/자전거/인형/레고/장난감/책/우산/지갑/시계/안경/옷/티셔츠/양말/컵/의자/책상/침대/컴퓨터/게임기/카메라/공/축구공/기타/피아노/필통/공책/스티커/카드/포스터/열쇠/마우스/키보드/충전기/텔레비전/로봇/드론/킥보드/목걸이/반지/거울/화분/꽃/편지/그림/사진/앨범/만화책/물병/도시락/베개/이불/패딩/장갑/목도리/운동화/슬리퍼/풍선/일기장'),
+  f: S('떡볶이/치킨/피자/라면/김밥/햄버거/아이스크림/초콜릿/케이크/빵/과자/사탕/젤리/귤/딸기/수박/사과/바나나/포도/돈가스/짜장면/짬뽕/탕수육/삼겹살/불고기/비빔밥/냉면/만두/순대/어묵/호떡/붕어빵/마라탕/파스타/샐러드/샌드위치/우유/콜라/주스/커피/핫초코/김치/된장찌개/카레/초밥/우동/떡/식혜/팥빙수/도넛/쿠키/감자튀김/계란말이'),
+  p: S('엄마/아빠/동생/언니/오빠/누나/형/친구/단짝/짝꿍/선생님/할머니/할아버지/이모/삼촌/사촌/반장/옆 반 애/후배/선배/담임 선생님/남자 친구/여자 친구/친한 친구/윗집/걔/그 애/민수/지우/서연이'),
+  l: S('학교/학원/집/도서관/놀이터/공원/바다/산/수영장/영화관/놀이공원/마트/백화점/병원/카페/박물관/동물원/식당/편의점/피시방/노래방/제주도/부산/서울/강원도/일본/할머니 댁/친구 집/캠핑장/스키장/워터파크/운동장/교실/버스 정류장/시장/미술관/수족관/계곡'),
+  g: S('축구/농구/야구/배드민턴/수영/태권도/게임/그림/피아노/기타/춤/노래/요리/보드게임/자전거 타기/달리기/줄넘기/스케이트/볼링/탁구/체스/바둑/낚시/등산/코딩/사진 찍기/뜨개질/글쓰기/만화 그리기/종이접기/큐브'),
+  a: S('고양이/강아지/토끼/호랑이/사자/코끼리/기린/펭귄/고래/상어/돌고래/문어/거북이/악어/뱀/개구리/나비/벌/개미/거미/독수리/참새/비둘기/부엉이/오리/닭/돼지/소/말/양/염소/원숭이/고릴라/판다/곰/여우/늑대/다람쥐/햄스터/고슴도치/낙타/하마/공룡/티라노사우루스/유니콘/용/달팽이/물고기/해파리/오징어/너구리/수달/캥거루/코알라'),
+  s: S('수학/국어/영어/과학/사회/역사/체육/음악/미술/한자/중간/기말/단원/받아쓰기/쪽지'), j: S('의사/가수/요리사/화가/과학자/대통령/선생님/경찰/소방관/우주비행사/축구 선수/유튜버/작가/왕/공주/탐정/마법사/기사/파일럿/아이돌/영화감독/사장님'),
+  k: S('색/음식/동물/계절/노래/과목/나라/영화/책/숫자/운동/과일/게임/날씨/요일/캐릭터'), x: S('동물/식물/과일/채소/새/물고기/곤충/포유류/파충류/음식/나라/도시/행성/별/광물/악기/운동/탈것/가구/전자 제품/꽃/나무'),
+  i: S('너무/진짜/정말/완전/엄청/좀/되게/너무너무/무지/꽤/아주'), t: S('오늘/어제/방금/아까/며칠 전에/지난주에/주말에/학교에서/집에서/아침에/점심에/저녁에/어젯밤에/조금 전에/그저께'), u: S('내일/모레/이따가/이따 저녁에/주말에/다음 주에/다음 달에/방학 때/오늘 밤에/토요일에/내년에/금요일에'), w: HELP,
+  v: S('봤어/만들었어/그렸어/썼어/읽었어/들었어/찾았어/골랐어/바꿨어/빌렸어/갖고 놀았어/치웠어/씻었어/옮겼어/열었어/닫았어/심었어/접었어/꾸몄어/고쳤어/배웠어/가르쳤어/보냈어/받았어/샀어/팔았어/먹었어/마셨어/구웠어/걸었어/뛰었어/앉았어/누웠어/기다렸어/만났어/불렀어/외쳤어/웃었어/올라갔어/내려왔어/들어갔어/나왔어/다녀왔어/돌아왔어/탔어/내렸어/찍었어/올렸어/시켰어/나눠 먹었어/구경했어/연습했어/정리했어/준비했어/이야기했어/전화했어/설명했어/발표했어/연주했어/응원했어/자랑했어/빨았어/말렸어/입었어/벗었어/신었어/챙겼어/던졌어/주웠어/모았어'),
+};
+/* 가짜 낱말: 뜻을 몰라도 말의 짜임으로 읽도록 */
+const SY = [...'가나다라마바사아자하거너더러머버서어저허고노도로모보소오조호구누두루무부수우주후그느드르스으기니디리미비시이지히강남당방산상장판한단만반선연원정진천현홍총텔릭폰닉봉콩탱'], fake = () => { let w = ''; const n = 2 + (R() * 2.2 | 0); for (let i = 0; i < n; i++) w += pick(SY); return w; };
+const JO = { 을: ['을', '를'], 은: ['은', '는'], 와: ['과', '와'], 이랑: ['이랑', '랑'], 이: ['이', '가'], 으로: ['으로', '로'] };
+function expand(line) {
+  let t = line, m, g = 0; while ((m = t.match(/\(([^()]*)\)/)) && g++ < 30) t = t.replace(m[0], () => pick(m[1].split('/'))); t = t.replace(/%([a-z])/g, (_, k) => /[nfplgaj]/.test(k) && R() < .22 ? fake() : pick(SLOT[k]));
+  return t.replace(/([가-힣A-Za-z0-9])\[([가-힣]+)\](.?)/g, (_, c, j, nx) => { const b = tail(c); if (j === '이' && /[야라지인]/.test(nx)) return c + (b ? '이' : '') + nx; if (!JO[j]) return c + j + nx; return c + JO[j][j === '으로' ? (b && b !== 8 ? 0 : 1) : b ? 0 : 1] + nx; }).replace(/ {2,}/g, ' ').trim();
 }
-module.exports = { sample, ACTS };
+const CORPUS = {}; { let a = null, f = 0; for (const l of fs.readFileSync(path.join(__dirname, 'corpus.txt'), 'utf8').split('\n')) { if (!l.trim() || l[0] === '#') continue; const h = l.match(/^@(\w+) (.)/); if (h) { a = h[1]; f = { '+': 1, '-': 2 }[h[2]] || 0; continue; } (CORPUS[a] ||= []).push([l, f]); } }
+/* 채팅 말투·오타 섞기 */
+function chatty(t) {
+  let r = R(); if (r < .3) t = t.replace(/([가-힣])(어|아)([?!]*)$/, (m, c, e, q) => tail(c) === 20 ? c + '음' + q : m).replace(/해([?!]*)$/, '함$1').replace(/(이야|야)([?!]*)$/, '임$2'); else if (r < .45) t = t.replace(/([어아해야지네])([?!]*)$/, (m, c, q) => c + pick(['여', '용', '염', '요', '욤']) + q); else if (r < .55) t = t.replace(/([가-힣])어$/, (m, c) => tail(c) === 20 ? c + pick(['는데', '다', '네', '거든', '지']) : m);
+  if (R() < .25) t = t.replace(/(?<=[가-힣]{2})(을|를|이|가|은|는)(?= )/, ''); if (R() < .25) t = t.replace(/ /, ''); if (R() < .08) t = t.replace(/ /g, ''); if (R() < .1) t += pick(['ㅋㅋ', 'ㅠㅠ', 'ㅎㅎ', '..', '!!', '~', ' ㄹㅇ']); if (R() < .1) t = pick(['근데 ', '아 ', '야 ', '티코야 ', '음 ', '있잖아 ', '진짜 ', '와 ', '하 ']) + t;
+  if (R() < .06 && t.length > 4) { const i = 1 + (R() * (t.length - 2) | 0), n = t.charCodeAt(i) - 0xac00; if (n >= 0 && n < 11172) t = t.slice(0, i) + String.fromCharCode(0xac00 + (R() < .5 ? n - n % 28 : n - n % 588 + ((n % 588 / 28 | 0) + 1) % 21 * 28 + n % 28)) + t.slice(i + 1); } return t;
+}
+if (require.main === module) {
+  const { unslang } = require('../server/talk'), N = +process.argv[2] || 2500000, NA = ACTS.length, heavy = { event: 3.2, know: 4, state: 2.6, advice: 2, imagine: 2, opinion: 2, teach: 1.3, now: 1.3, plan: 1.4, want: 1.4, hate: 1.4, danger: 1.4, selfneg: 1.4 }, bag = ACTS.flatMap(a => Array(Math.round((heavy[a] || 1) * 5)).fill(a)), out = fs.openSync('/tmp/talk.bin', 'w'); let buf = Buffer.alloc(1 << 22), o = 0;
+  for (let s = 0; s < N; s++) {
+    const a = pick(bag), y = ACTS.indexOf(a); let t, f, C = CORPUS[a]; if (C && R() < .62) { const [l, g] = pick(C); t = expand(l); f = g; } else { const g = pick(D[a]); t = typeof g === 'function' ? g() : pick(g); f = feelOf(t, a); t = vary(t, a); } if (R() < .45) t = chatty(t); if (R() < .3) t = t.replace(/\?$/, ''); if (R() < .6) t = unslang(t);
+    const X = feats(t).filter(() => R() > .12); if (!X.length) continue; if (o + 8 + X.length * 2 > buf.length) { fs.writeSync(out, buf, 0, o); o = 0; } buf.writeUInt16LE(X.length, o); buf.writeUInt8(y, o + 2); buf.writeUInt8(f, o + 3); o += 4; for (const i of X) { buf.writeUInt16LE(i, o); o += 2; }
+  }
+  fs.writeSync(out, buf, 0, o); fs.writeFileSync('/tmp/talk.acts.json', JSON.stringify(ACTS)); console.log('자료', N, '틀', Object.values(CORPUS).reduce((x, y) => x + y.length, 0));
+}
+module.exports = { expand, CORPUS, ACTS, chatty };

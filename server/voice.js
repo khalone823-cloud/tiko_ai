@@ -121,7 +121,7 @@ function conj(a, b) {
 /* ---- 무엇을 어떤 투로 말할지 정하기 ---- */
 const STORY = /(이야기|얘기|동화|소설).{0,4}(지어|해 ?줘|해 ?봐|들려|만들|써)|옛날이야기/, ESSAY = /(글|설명문|소개글).{0,3}(써|지어)|자세히|길게|소개해|에 대해(서)? 다 /, DIFF = /비교|차이|(뭐가|어떻게|뭐) 달라/;
 const NOW = /^(오늘|어제|내일|지금|방금|아까|요즘|주말|이따|나 |난 |나도|나는 .*(었|았|했|갔|왔|졌|됐|샀|봤)(어|다|음|지)$)|고 싶(다|어)|(하자|할래|갈래|놀자)$/;
-const SOS = /죽고 ?싶|자살|자해|죽을래|살기 ?싫|사라지고 ?싶|죽어버리/;
+const SOS = /죽고 ?싶|자살|자해|죽을래|살기 ?싫|사라지고 ?싶|죽어버리|(나|내가)(만| 하나)? ?(없으면|없어지면|사라지면|없어도).{0,14}(행복|편할|나을 것|잘될|좋을 것)/;
 const SOSTEXT = '그 말을 들으니 많이 걱정돼. 지금 정말 힘들구나. 나는 작은 AI라서 큰 힘이 못 되지만, 너는 혼자 견디지 않아도 돼. 지금 바로 가까운 어른이나 믿는 사람에게 말해 줘. 한국이라면 109번으로 전화하면 언제든 이야기를 들어 줘. 당장 위험하면 119에 전화해 줘.';
 function subjects(T, t) {                             // 말 속에 나온, 티코가 아는 것들
   const ws = bare(t).replace(/(^| )새 (?=[^\s]+ [^\s]+)/, '$1').split(' '), out = []; for (let i = 0; i < ws.length; i++) for (let n = Math.min(3, ws.length - i); n > 0; n--) { if (n > 1 && ws.slice(i, i + n - 1).some(w => /^(이랑|랑|하고|와|과|은|는|이|가)$/.test(split(w)[1]) && T.byKey.has(T.key(split(w)[0])))) continue; const s = ws.slice(i, i + n).join(' '), c = [s, split(s)[0], s.replace(/(에|에게)$/, '')]; const k = c.map(v => T.key(v)).find(v => T.byKey.has(v)); if (k && !out.includes(k)) { out.push(k); i += n - 1; break; } } return out;

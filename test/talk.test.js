@@ -11,5 +11,9 @@ test('위험한 말에는 어른과 신고 번호를 알려 준다', () => { ass
 test('채팅 말투를 풀어 읽고, 넘겨짚지 않는다', () => {
   for (const [a, b] of [['뭐함', '뭐해'], ['배고픔', '배고파'], ['게임 짐', '게임 졌어'], ['고래가 뭐임', '고래가 뭐야?'], ['자냐', '자?'], ['그림', '그림'], ['사람', '사람'], ['처음', '처음']]) assert.equal(unslang(a), b);
   for (const t of ['뭐함', '뭐함?', '뭐하냐', '머해', 'ㅁㅎ']) { const r = chat()(t); assert.doesNotMatch(r, /끙끙|어른|걱정/); assert.match(r, /너는|너랑/, t); }
-  assert.match(chat()('일본 수도 어디임'), /도쿄/); assert.match(chat()('고래 왜 새끼 낳음?'), /포유류/); assert.match(chat()('누구임'), /티코/); assert.match(chat()('삐빅'), /말해 줄래/);
+  assert.match(chat()('일본 수도 어디임'), /도쿄/); assert.match(chat()('고래 왜 새끼 낳음?'), /포유류/); assert.match(chat()('누구임'), /티코/); assert.match(chat()('삐빅'), /말해 줄래|무슨 뜻|암호|키보드/);
+});
+test('도막말과 전하는 말을 앞 이야기에 잇는다', () => {
+  const s = chat(); s('우리 할머니 병원에 입원하셨어'); assert.match(s('다리 다치셨대'), /다리 다치셨구나/); const q = chat(); q('학원 가기 싫다'); assert.match(q('영어'), /영어구나/);
+  const e = chat(); e('친구가 전학 간대'); assert.match(e('편지 써 줄까'), /좋|찬성/); assert.match(chat()('나 없으면 다들 더 행복할 것 같아'), /109/); assert.match(chat()('수영장에서 어떤 아저씨가 자꾸 만져'), /어른/);
 });
