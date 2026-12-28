@@ -33,7 +33,19 @@ function gist(text, n = 2, max = 260) {
   for (const s of S.slice(0, n)) { const x = soft(s); if (out && (out + ' ' + x).length > max) break; out += (out ? ' ' : '') + x; } return out.length > max * 1.6 ? out.slice(0, max * 1.6).replace(/\s\S*$/, '') + '…' : out;
 }
 const soft = s => { s = s.replace(/[.\s]+$/, ''); return (R.soft ? R.soft(s) : speak(s)).replace(/[.\s]+$/, '') + '.'; };
+/* 부탁이 없어도 알아서 찾아도 되는 질문인지: 말하는 사람이나 곁의 사람 이야기는 밖으로 보내지 않는다 */
+const NEAR = /(^| )(나|난|날|내|내가|나는|나도|나를|나한테|저|제|제가|저는|우리\S*|너|넌|널|네|네가|니가|너는|너도|너의|티코\S*|엄마\S*|아빠\S*|부모님\S*|할머니\S*|할아버지\S*|누나\S*|언니\S*|오빠\S*|형|형이|형은|동생\S*|친구\S*|선생님\S*|쌤\S*|짝꿍\S*|얘\S*|걔\S*|쟤\S*|아까|방금|어제 (뭐|어디))(?= |$)/;
+const auto = q => { const b = bare(q); if (b.length < 2 || b.length > 60 || NEAR.test(b)) return null; const g = guard(subject(b) || b); return g.q ? { q: b } : null; };
+/* 한 낱말만 툭 던졌는데 처음 보는 말인지: "마라탕후루" */
+const TAIL = /(다|어|아|해|지|네|냐|니|래|자|요|까|임|음|함|야|군|구나|걸|게|데|고|서|면|죠|용|여|염|셈|듯|왜|뭐)$/;
+/* → { q: 처음 보는 낱말 } · { known: 아는(또는 아는 말과 비슷한) 낱말 } · null */
+function novel(T, t, st, o = {}) {
+  const w = bare(t).replace(/[?!~.]+$/g, ''); if (!/^(?:[가-힣]{2,12}|[A-Za-z][A-Za-z0-9]{2,20})$/.test(w) || /^(.+?)\1+$/.test(w)) return null;
+  if (st && (st.ask || st.offer || st.guess || st.topic && (st.age || 0) < 2)) return null; const s = B.split(w)[0], dict = o.words?.has(w); if (NEAR.test(w) || /^티코/.test(w)) return null;
+  if (T.byKey.has(T.key(w))) return o.talk?.(w) ? null : { known: w }; if (o.used?.(w) || !dict && s !== w && s.length > 1 && o.used?.(s) || !dict && (TAIL.test(w) || o.verb?.(w)) || T.vocab().has(w) || T.vocab().has(s)) return null;
+  const k = T.like(w); return k && k[1] >= .84 && T.byKey.has(T.key(k[0])) ? { known: w } : { q: w };
+}
 const plain = s => String(s).replace(/<[^>]*>/g, '').replace(/\*\*|__|^#+ /gm, '').replace(/\[([^\]]+)\]\((?:https?:[^)]*)\)/g, '$1').replace(/\n{3,}/g, '\n\n').trim();
 const link = s => { try { const u = new URL(s.url); return u.protocol === 'https:' || u.protocol === 'http:' ? { url: u.href, title: clean(s.title || u.hostname).slice(0, 80) || u.hostname } : null; } catch { return null; } };
-const out = { wants, guard, terms, gist, plain, link, isAsk: q => isQuestion(q) || /(왜|언제|어디|누가|누구|얼마|몇|어떻게)/.test(q) }; if (node) module.exports = out; else root.TicoFind = out;
+const out = { wants, guard, auto, novel, terms, gist, plain, link, isAsk: q => isQuestion(q) || /(왜|언제|어디|누가|누구|얼마|몇|어떻게)/.test(q) }; if (node) module.exports = out; else root.TicoFind = out;
 })(globalThis);

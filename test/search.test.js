@@ -18,7 +18,13 @@ test('위키백과 글에서 답을 찾고, 상관없는 글은 버린다', asyn
 test('찾은 말에는 출처를 붙이고, 외워 두라면 외운다', async () => {
   const c = chat((T, q) => S.search(T, q, wiki([PAGE]))), m = await c.say('수달 검색해줘'); assert.match(m.text, /족제비과/); assert.equal(m.src.url, PAGE.fullurl); await c.tap('외워'); assert.ok(c.r.recs.some(r => r.k === 'doc' && r.title === '수달'));
 });
-test('부탁하지 않으면 찾지 않고, 모르는 말에는 단추를 보여 준다', async () => {
-  let n = 0; const c = chat(async () => { n++; return null; }); const m = await c.say('뿌꾸빵꾸가 뭐야?'); assert.equal(n, 0); assert.ok(m.acts.some(a => /찾아보기/.test(a.l))); const x = await c.say('검색해봐'); assert.equal(n, 1); assert.match(x.text, /뿌꾸빵꾸/); assert.match((await c.say('고래 검색해줘')).text, /숨이 차/);
+test('모르는 질문과 처음 보는 낱말은 알아서 찾고, 아는 말·수다·개인 이야기는 찾지 않는다', async () => {
+  const run = async (...L) => { const seen = [], c = chat(async (T, q) => { seen.push(q); return { exact: true, title: q, text: '답', full: q, src: { url: PAGE.fullurl, title: 'x' } }; }); let m; for (const t of L) m = await c.say(t); return [seen, m]; };
+  for (const t of ['카피바라가 뭐야?', '마라탕후루', '양자역학', '블랙핑크 누구야?']) { const [s, m] = await run(t); assert.equal(s.length, 1, t); assert.match(m.text, /몰라서 찾아봤어/); assert.ok(m.src); }
+  for (const t of ['고래가 뭐야?', '고래', '푕괸', '안녕', '대박', 'ㅋㅋㅋ', '바보', '나 시험 망쳤어', '우리 반 급훈이 뭐야?', '우리 엄마 생일이 언제야?', '민수 전화번호 뭐야?']) assert.equal((await run(t))[0].length, 0, t);
+  assert.equal((await run('학원 가기 싫다', '한자'))[0].length, 0);
+});
+test('못 찾으면 모른다고 하고 다시 찾을 단추를 보여 준다', async () => {
+  let n = 0; const c = chat(async () => { n++; return null; }); const m = await c.say('뿌꾸빵꾸가 뭐야?'); assert.equal(n, 1); c.u.looks = []; assert.ok(m.acts.some(a => /찾아보기/.test(a.l))); const x = await c.say('검색해봐'); assert.equal(n, 2); assert.match(x.text, /뿌꾸빵꾸/); assert.match((await c.say('고래 검색해줘')).text, /숨이 차/);
 });
 test('연결이 안 되면 솔직하게 말한다', async () => { const e = console.error; console.error = () => {}; const c = chat(async () => { throw new Error('x'); }); assert.match((await c.say('수달 검색해줘')).text, /닿지 않아/); console.error = e; });

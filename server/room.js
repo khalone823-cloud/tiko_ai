@@ -167,8 +167,8 @@ class Room {
     const r = r0 || this.T.ask(q), has = i => this.T.items.some(x => x.id === i);
     this.recall(u, q, r);
     if (r.type === 'answer') { this.mood('happy', r.used); return this.tell(plan(q, r, this.T), r.text, { steps: r.steps, tag: r.soft ? '조금 자신 없어' : undefined, acts: [['잘했어!', null, p => { if (h?.sure) this.same(p, h.sure); this.good(p, q, r); }], ...(h?.sure ? [[`"${h.sure[0][0]}"${tail(h.sure[0][0]) ? '은' : '는'} 다른 말이야`, null, () => this.answer(u, h.raw)]] : []), ['틀렸어', null, p => { this.ch = 'teach'; this.setPend(p, q); this.mood('huh'); this.say(`앗, ${p.name}! 그럼 "${bare(q)}"에 뭐라고 대답하면 돼?`); }]] }); }
-    this.mood('huh', r.used); this.addAsk(u, q);
-    this.tell(plan(q, r, this.T), r.text, { again: false, acts: [...(h?.maybe || []).map(([a, b]) => [`혹시 "${b}"?`, null, p => { this.same(p, [[a, b]]); this.question(p, h.raw.replace(a, b)); }]), ...(r.guess || []).map(g => [g.text, null, p => { if (!has(g.id) || this.full(p)) return; this.save([{ set: this.mk(p, { k: 'pair', q: bare(q), ref: g.id }) }]); this.doneAsk(q); this.mood('happy', [g.id]); this.say('아하! 그렇게 물어도 이 얘기구나. 배웠어.'); }]), ...this.lookUp(u, q), this.teachMe(q)] });
+    const miss = () => { this.mood('huh', r.used); this.addAsk(u, q);
+    this.tell(plan(q, r, this.T), r.text, { again: false, acts: [...(h?.maybe || []).map(([a, b]) => [`혹시 "${b}"?`, null, p => { this.same(p, [[a, b]]); this.question(p, h.raw.replace(a, b)); }]), ...(r.guess || []).map(g => [g.text, null, p => { if (!has(g.id) || this.full(p)) return; this.save([{ set: this.mk(p, { k: 'pair', q: bare(q), ref: g.id }) }]); this.doneAsk(q); this.mood('happy', [g.id]); this.say('아하! 그렇게 물어도 이 얘기구나. 배웠어.'); }]), ...this.lookUp(u, q), this.teachMe(q)] }); }, w = F.auto(q); u.last = q; return w ? this.look(u, w, miss) : miss();
   }
   /* 답을 칭찬하면 긴가민가했던 말투를 확실히 익힌다 */
   good(u, q, r) {
@@ -205,16 +205,16 @@ class Room {
     if (ch === 'teach') this.lesson(u, t); else { u.last = null; this.question(u, t); }
   }
   /* 웹에서 찾아보기: 부탁받았을 때만 찾고, 어디서 봤는지 꼭 보여 준다 */
-  look(u, w) {
+  look(u, w, miss) {
     if (w.again) { const q = u.last || u.found; if (!q) return this.say('뭘 찾아볼까? "고래 검색해 줘"처럼 말해 줘!'); w = F.guard(q); }
-    if (w.bad) { this.mood('huh'); return this.say(w.bad); } const q = w.q, now = Date.now(), ch = this.ch;
-    u.looks = (u.looks || []).filter(t => now - t < 6e5); this.looks = (this.looks || []).filter(t => now - t < 6e4); if (u.looks.length && now - u.looks[u.looks.length - 1] < 2000 || u.looks.length >= 20 || this.looks.length >= 40) return this.say('잠깐, 너무 많이 찾아서 숨이 차! 조금 있다가 다시 부탁해 줘.'); u.looks.push(now); this.looks.push(now);
+    if (w.bad) { this.mood('huh'); return this.say(w.bad); } const q = w.q, now = Date.now(), ch = this.ch, h = this.heard, back = f => { this.ch = ch; this.heard = h; try { return f(); } finally { this.heard = null; } };
+    u.looks = (u.looks || []).filter(t => now - t < 6e5); this.looks = (this.looks || []).filter(t => now - t < 6e4); if (u.looks.length && !miss && now - u.looks[u.looks.length - 1] < 2000 || u.looks.length >= 20 || this.looks.length >= 40 || miss && now < (this.rest || 0)) return miss ? miss() : this.say('잠깐, 너무 많이 찾아서 숨이 차! 조금 있다가 다시 부탁해 줘.'); u.looks.push(now); this.looks.push(now);
     this.mood('think'); this.cast({ t: 'typing', ch }); this.wait++;
     this.line = this.line.then(() => this.find(this.T, q)).then(r => {
-      if (!r) { this.mood('huh'); u.last = q; return this.say(`${WEB}에서 "${bare(q)}"${tail(bare(q)) ? '을' : '를'} 찾아봤는데, 딱 맞는 글을 못 찾았어. 다른 낱말로 부탁해 줄래?`, { ch, acts: [this.teachMe(q)] }); }
+      if (!r && miss) return void back(miss); if (!r) { this.mood('huh'); u.last = q; return this.say(`${WEB}에서 "${bare(q)}"${tail(bare(q)) ? '을' : '를'} 찾아봤는데, 딱 맞는 글을 못 찾았어. 다른 낱말로 부탁해 줄래?`, { ch, acts: [this.teachMe(q)] }); }
       u.last = null; u.found = q; u.ctx = { s: r.title, q, f: null, used: [] }; this.mood('happy');
-      this.say(`${r.exact ? '찾았어! ' : `콕 집어 답하는 말은 못 찾았지만, "${r.title}" 글에는 이렇게 나와. `}${r.text}`, { ch, src: r.src, tag: '웹에서 찾은 말', acts: [['이거 외워 둬', null, p => { this.ch = 'teach'; this.doneAsk(q); this.study1(p, r.full); }]] });
-    }).catch(e => { console.error('찾아보기 오류', e.message); u.last = q; this.mood('huh'); this.say(`지금은 ${WEB}에 닿지 않아. 조금 있다가 다시 부탁해 줘!`, { ch }); }).finally(() => { this.wait--; });
+      back(() => this.say(`${r.exact ? miss ? '몰라서 찾아봤어! ' : '찾았어! ' : `콕 집어 답하는 말은 못 찾았지만, "${r.title}" 글에는 이렇게 나와. `}${r.text}`, { ch, src: r.src, tag: '웹에서 찾은 말', acts: [['이거 외워 둬', null, p => { this.ch = 'teach'; this.doneAsk(q); this.study1(p, r.full); }], ...(miss ? [this.teachMe(q)] : [])] }));
+    }).catch(e => { console.error('찾아보기 오류', e.message); this.rest = Date.now() + 6e4; u.last = q; if (miss) return void back(miss); this.mood('huh'); this.say(`지금은 ${WEB}에 닿지 않아. 조금 있다가 다시 부탁해 줘!`, { ch }); }).finally(() => { this.wait--; });
   }
   teachMe(q) { return ['내가 가르쳐 줄게', null, p => { this.ch = 'teach'; this.setPend(p, q); this.say(`좋아, ${p.name}! "${bare(q)}"의 답을 알려 줘.`); }]; }
   lookUp(u, q) { u.last = q; const g = F.guard(q); return g.q ? [[`${WEB}에서 찾아보기`, null, p => this.look(p, g)]] : []; }
@@ -261,7 +261,9 @@ class Room {
   }
   speakOut(u, r, acts = []) { u.talk = r.state; this.mood(r.sad ? 'huh' : 'happy'); if (r.go) u.send({ t: 'go', tab: 'play' }); this.tell(null, r.say, { tag: r.tag, acts }); return true; }
   question(u, t) {
-    t = unslang(t); if (lone(this.T, u.ctx) && /^(누구야|누구세요|이름이? 뭐야|몇 살이야)\??$/.test(t)) t = '너는 ' + t; if (this.feelOut(u, t)) return; t = addJosa(this.T, t); u.talk = { ...(u.talk || {}), know: true, ask: null, offer: null, guess: null, prev: t, act: 'know', said: '' };
+    t = unslang(t); if (lone(this.T, u.ctx) && /^(누구야|누구세요|이름이? 뭐야|몇 살이야)\??$/.test(t)) t = '너는 ' + t;
+    WORDS ??= new Words(require('./words.json')); const nv = F.novel(this.T, t, u.talk, { words: WORDS.all, used: w => TALKER.used(w), talk: w => TALKER.read(w).p >= .7, verb: w => TALKER.verb(w) }); if (nv?.known) t = `${nv.known}${tail(nv.known) ? '은' : '는'} 뭐야?`; else if (nv) { const nw = nv.q; u.last = nw; const g = F.auto(nw), miss = () => { this.mood('huh'); this.addAsk(u, nw); this.say(`"${nw}"${tail(nw) ? '은' : '는'} 처음 듣는 말이야. 뭔지 알려 줄래?`, { acts: [this.teachMe(nw)] }); }; return g ? this.look(u, g, miss) : miss(); }
+    if (this.feelOut(u, t)) return; t = addJosa(this.T, t); u.talk = { ...(u.talk || {}), know: true, ask: null, offer: null, guess: null, prev: t, act: 'know', said: '' };
     const lex = this.voice?.words.C, c = this.voice ? this.voice.isChat(t) : 0, f = c >= .6 ? null : this.T.fix(t, w => !!lex?.has(w) || common(w)), sure = f?.sure.length ? f.sure : null;
     this.heard = sure || f?.maybe.length ? { raw: personal(t, u.name), sure, maybe: f.maybe, tag: sure ? sure.map(([a, b]) => `"${a}"${tail(a) ? '을' : '를'} "${b}"${tail(b) && tail(b) !== 8 ? '으로' : '로'} 알아들었어`).join(', ') : '' } : null;
     try { this.reply2(u, f ? f.text : t); } finally { this.heard = null; }
@@ -275,8 +277,9 @@ class Room {
     const m = think(this.T, t, u.ctx, this.env(u, this.voice ? this.voice.isChat(t) : 0));
     if (this.T.docs.length && (qn || m?.unknown) && !(m?.say && !m.unknown)) { const q = m?.heard || m?.q || p, d = docAsk(this.T, q, u.ctx), r0 = d && !m?.unknown ? m?.r || this.T.ask(m?.q || p) : null; if (d && (r0?.type !== 'answer' || r0.soft || d.own && !d.miss)) return this.told(u, d, q); }
     if (m?.say) {
+      const go = m.unknown && F.auto(m.unknown), miss = () => {
       this.mood(m.unknown || m.no ? 'huh' : 'happy', m.used || []); if (m.unknown) { this.addAsk(u, m.unknown); this.recall(u, m.unknown, { used: m.used }); }
-      return this.tell(null, m.say, { acts: m.unknown ? [...this.lookUp(u, m.unknown), this.teachMe(m.unknown)] : [] });
+      return this.tell(null, m.say, { acts: m.unknown ? [...this.lookUp(u, m.unknown), this.teachMe(m.unknown)] : [] }); }; if (go) { u.last = m.unknown; return this.look(u, go, miss); } return miss();
     }
     if (m) { if (m.heard) this.heard = { ...(this.heard || {}), sure: this.heard?.sure, maybe: this.heard?.maybe || [], raw: this.heard?.raw || p, tag: [this.heard?.tag, `"${bare(m.heard)}"라는 말로 알아들었어`].filter(Boolean).join(' · ') }; return this.answer(u, m.q, m.r); }
     if (top && top.cov >= 1.4) return this.answer(u, p);

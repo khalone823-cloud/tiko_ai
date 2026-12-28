@@ -127,6 +127,9 @@ class Pairs {
 class Talk {
   constructor(model, pairs) { this.r = new Reader(model); this.h = pairs ? new Pairs(pairs.pairs) : null; }
   read(t) { return this.r.read(t); }
+  /* 사람들이 대화에서 흔히 쓰는 낱말인지, 동작을 나타내는 말인지 */
+  used(w) { return !!this.h && (this.h.df.has('s' + w) || this.h.df.has('v' + w)) || !!tone(w) || /^(수고|화이팅|파이팅|아자|실화|극혐|어쩔|어쩔티비|쏘리|쏘쏘|삐빅|뿌잉|뿅|짠|아싸|앗싸|야호|만세|메리|굿|나이스|킹받|에바|오바|갑분싸|테스트|수업|퇴근|출근|등교|하교|지각)$/.test(w) || this.read(w).p >= .7; }
+  verb(w) { return !!see(w); }
   /* 상태 c: { ask, offer, last, prev, act, rep, feel, age, said, used } */
   pick(c, k) { const L = Array.isArray(k) ? k : W[k], f = L.filter(x => !c.used.includes(x)), x = (f.length ? f : L)[Math.random() * (f.length || L.length) | 0]; c.used.push(x); if (c.used.length > 24) c.used.shift(); return x; }
   offer(c, k) { k ||= ['game', 'riddle', 'joke'][Math.random() * 3 | 0]; c.next.offer = k; return this.pick(c, OFFER[k]); }
