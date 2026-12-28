@@ -6,7 +6,7 @@ const E = { name: '별이', like: 0, total: T.items.length, taught: 1, tz: 'Asia
 const run = (q, c) => { const m = think(T, q, c, E); return m?.say ?? (m?.r || T.ask(m?.q || q)).text; };
 const after = q => { const r = T.ask(q), f = parse(q); return { s: f.s, q, f, used: r.used }; };
 test('기본 상식은 모두 읽을 수 있는 문장이다', () => { for (const s of SEEDS) if (s.k === 'fact') assert.ok(parse(s.text), s.text); assert.ok(SEEDS.length > 600); });
-test('자기 자신에 대해 대답한다', () => { assert.match(run('너는 누구야?'), /티코/); assert.match(run('너 챗지피티야?'), /아니/); assert.match(run('너 인터넷 할 수 있어?'), /못/); assert.match(run('너 몇 개 알아?'), new RegExp(String(E.total))); });
+test('자기 자신에 대해 대답한다', () => { assert.match(run('너는 누구야?'), /티코/); assert.match(run('너 챗지피티야?'), /아니/); assert.match(run('너 인터넷 할 수 있어?'), /못/); assert.match(run('너 몇 개 알아?'), new RegExp(E.total.toLocaleString('ko'))); });
 test('알 수 없는 것은 모른다고 한다', () => { for (const q of ['내일 날씨 어때?', '로또 번호 알려줘', '비트코인 지금 얼마야?', '지금 대통령이 누구야?']) assert.match(run(q), /몰라|알 수 없/, q); assert.match(run('고래는 몇 살까지 살아?'), /[안못] 배웠/); assert.match(run('머리 아픈데 약 몇 알 먹어?'), /의사/); });
 test('문장 구조를 읽는다', () => {
   assert.match(run('고래는 왜 새끼를 낳아?'), /포유류라서/); assert.match(run('이순신이 만든 게 뭐야?'), /거북선/); assert.match(run('한글을 만든 사람은 누구야?'), /세종대왕/); assert.match(run('고래가 사는 곳은 어디야?'), /바다/);

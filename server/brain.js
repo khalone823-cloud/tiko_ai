@@ -58,7 +58,7 @@ const NEG = /(아니|않|못\s?|못하|없)|(^|\s)안\s/;
 const COP = /(이었습니다|였습니다|입니다|이라고 해|라고 해|이에요|이예요|예요|에요|이었어|였어|이었다|였다|이란다|란다|이야|야|이지|이다|임)$/;
 
 function topic(ws) {
-  for (let i = 0; i < ws.length; i++) { const [st, j] = split(ws[i]); if (/(은|는)$/.test(j) && !WH.test(st) && !(isMod(st) && !(i === 0 && st === '피'))) return [i, st]; }
+  for (let i = 0; i < ws.length; i++) { const [st, j] = split(ws[i]); if (/(은|는)$/.test(j) && !WH.test(st) && !(isMod(st) && !(i === 0 && /^(피|은하|빙하|안드로메다은하|지하|배우|간호사)$/.test(st)))) return [i, st]; }
   for (let i = 0; i < ws.length; i++) { const [st, j] = split(ws[i]); if (/^(이|가)$/.test(j) && !WH.test(ws[i]) && ws[i + 1] && !/^아니/.test(ws[i + 1])) return [i, st]; }
   return null;
 }
@@ -187,7 +187,7 @@ class Tico {
   }
   fix(text, skip = () => false) {                     // 모르는 낱말을 아는 낱말로 고쳐 읽기
     const sure = [], maybe = []; let t = clean(text).replace(/(^|\s|이|가|은|는)(모|머|뭬|무ㅓ)(야|얌|예요|에요|지|냐)(?=$|[\s?!.~])/g, '$1뭐$3');
-    t = t.split(' ').map((w, i, all) => { const m = w.match(/^(.*?)([?？!.,~]*)$/), c = m[1], [a, js] = split(c); if (WH.test(c) || FILL.test(c) || skip(c)) return w;
+    t = t.split(' ').map((w, i, all) => { const m = w.match(/^(.*?)([?？!.,~]*)$/), c = m[1], [a, js] = split(c); if (WH.test(c) || FILL.test(c) || skip(c) || js && a.length === 1 && this.items.some(it => it.f && it.f.s.split(' ').pop() === a)) return w;
       let h = this.like(c), end = ''; if (js) { const g = this.like(a); if (g && (!h || g[1] >= h[1] - .05)) { h = g; end = js; } else if (!g && (this.vocab().has(a) || this.vocab().has(this.last(a)))) return w; }
       if (!h || i === all.length - 1 && i > 0 && VERB.test(c) && h[1] < .9) return w; (h[1] >= .84 ? sure : maybe).push([js && end ? a : c, h[0]]); if (h[1] < .84) return w; return h[0] + josa(h[0], end) + m[2]; }).join(' ');
     return { text: t, sure, maybe };

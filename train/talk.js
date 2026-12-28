@@ -96,6 +96,8 @@ function expand(line) {
   return t.replace(/([가-힣A-Za-z0-9])\[([가-힣]+)\](.?)/g, (_, c, j, nx) => { const b = tail(c); if (j === '이' && /[야라지인]/.test(nx)) return c + (b ? '이' : '') + nx; if (!JO[j]) return c + j + nx; return c + JO[j][j === '으로' ? (b && b !== 8 ? 0 : 1) : b ? 0 : 1] + nx; }).replace(/ {2,}/g, ' ').trim();
 }
 const CORPUS = {}; { let a = null, f = 0; for (const l of fs.readFileSync(path.join(__dirname, 'corpus.txt'), 'utf8').split('\n')) { if (!l.trim() || l[0] === '#') continue; const h = l.match(/^@(\w+) (.)/); if (h) { a = h[1]; f = { '+': 1, '-': 2 }[h[2]] || 0; continue; } (CORPUS[a] ||= []).push([l, f]); } }
+/* 사람이 쓴 문장 */
+const REAL = { hand: {}, auto: {} }; { const f = path.join(__dirname, 'real.json'); if (fs.existsSync(f)) { const j = JSON.parse(fs.readFileSync(f)); for (const k of ['hand', 'auto']) for (const [t, a, x] of j[k]) (REAL[k][a] ||= []).push([t, { '+': 1, '-': 2 }[x] || 0]); } }
 /* 채팅 말투·오타 섞기 */
 function chatty(t) {
   let r = R(); if (r < .3) t = t.replace(/([가-힣])(어|아)([?!]*)$/, (m, c, e, q) => tail(c) === 20 ? c + '음' + q : m).replace(/해([?!]*)$/, '함$1').replace(/(이야|야)([?!]*)$/, '임$2'); else if (r < .45) t = t.replace(/([어아해야지네])([?!]*)$/, (m, c, q) => c + pick(['여', '용', '염', '요', '욤']) + q); else if (r < .55) t = t.replace(/([가-힣])어$/, (m, c) => tail(c) === 20 ? c + pick(['는데', '다', '네', '거든', '지']) : m);
@@ -105,7 +107,7 @@ function chatty(t) {
 if (require.main === module) {
   const { unslang } = require('../server/talk'), N = +process.argv[2] || 2500000, NA = ACTS.length, heavy = { event: 3.2, know: 4, state: 2.6, advice: 2, imagine: 2, opinion: 2, teach: 1.3, now: 1.3, plan: 1.4, want: 1.4, hate: 1.4, danger: 1.4, selfneg: 1.4 }, bag = ACTS.flatMap(a => Array(Math.round((heavy[a] || 1) * 5)).fill(a)), out = fs.openSync('/tmp/talk.bin', 'w'); let buf = Buffer.alloc(1 << 22), o = 0;
   for (let s = 0; s < N; s++) {
-    const a = pick(bag), y = ACTS.indexOf(a); let t, f, C = CORPUS[a]; if (C && R() < .62) { const [l, g] = pick(C); t = expand(l); f = g; } else { const g = pick(D[a]); t = typeof g === 'function' ? g() : pick(g); f = feelOf(t, a); t = vary(t, a); } if (R() < .45) t = chatty(t); if (R() < .3) t = t.replace(/\?$/, ''); if (R() < .6) t = unslang(t);
+    const a = pick(bag), y = ACTS.indexOf(a); let t, f, C = CORPUS[a]; const q = R(), rh = REAL.hand[a], ra = REAL.auto[a]; if (rh && q < Math.min(.3, rh.length * .012)) [t, f] = pick(rh); else if (ra && q > 1 - Math.min(.4, ra.length * .004)) [t, f] = pick(ra); else if (C && R() < .62) { const [l, g] = pick(C); t = expand(l); f = g; } else { const g = pick(D[a]); t = typeof g === 'function' ? g() : pick(g); f = feelOf(t, a); t = vary(t, a); } if (R() < .45) t = chatty(t); if (R() < .3) t = t.replace(/\?$/, ''); if (R() < .6) t = unslang(t);
     const X = feats(t).filter(() => R() > .12); if (!X.length) continue; if (o + 8 + X.length * 2 > buf.length) { fs.writeSync(out, buf, 0, o); o = 0; } buf.writeUInt16LE(X.length, o); buf.writeUInt8(y, o + 2); buf.writeUInt8(f, o + 3); o += 4; for (const i of X) { buf.writeUInt16LE(i, o); o += 2; }
   }
   fs.writeSync(out, buf, 0, o); fs.writeFileSync('/tmp/talk.acts.json', JSON.stringify(ACTS)); console.log('자료', N, '틀', Object.values(CORPUS).reduce((x, y) => x + y.length, 0));

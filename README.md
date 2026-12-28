@@ -6,7 +6,9 @@
 - **이해력** (`server/mind.js`): "걔는?", "왜?"처럼 이어지는 말, "바다에 사는 동물은?"처럼 거꾸로 묻는 말, 둘을 견주는 말을 풀어 읽는다. 계산과 날짜, 자기 자신에 대한 질문에도 답하고, 날씨·뉴스·가격·미래처럼 알 수 없는 것은 모른다고 한다.
 - **눈치** (`server/talk.js`, `server/talk.json`): 말 한마디를 약 30갈래(부름·자랑·투정·상상·고민 …)와 기분으로 읽는 작은 모델에, 말의 짜임(묻는 말인지, 지난 일인지, 바람인지)과 앞 대화(티코가 방금 물은 것, 이어지는 기분)를 더해 뜻을 정한다. 대답은 받아 말하기 + 반응 + 되묻기를 조립해 만들고, 상상·의견은 아는 사실을 재료로 짓는다. 말투 자료는 `train/corpus.txt`에 문장 틀로 적고, `sh train/talk.sh`로 다시 학습한다.
 - **읽기** (`server/read.js`): 붙여넣은 글의 종류(이야기·시·글)를 알아보고, 빠진 주어를 채워 문장마다 읽고, 사실을 뽑아 외운다. 요약, 등장인물, 결말, 누가·어디·언제·왜 같은 질문에 글 속 문장으로 답하고, 글에 없으면 없다고 한다. 글 하나는 지식장에서 통째로 보거나 잊게 할 수 있다.
-- **기본 상식** (`server/base.js`): 처음부터 아는 사실 약 700개. 한 줄에 `주어|사실;사실` 꼴로 더 넣을 수 있다.
+- **사람들의 대답** (`server/pairs.json`): 사람이 쓴 짧은 대화 4,547쌍. 비슷한 말을 들으면 그 대답을 참고한다. 출처는 아래에.
+- **웹에서 찾아보기** (`server/search.js`, `server/find.js`): "고래 검색해줘", "찾아봐"라고 하거나 모르는 질문 밑의 단추를 누르면 한국어 위키백과 공식 API에서 찾아 출처와 함께 알려 준다. API 키는 필요 없다. 부탁하지 않으면 찾지 않고, 찾을 말만 위키백과로 보낸다. "이거 외워 둬"를 누르면 그 글을 배운다. 뉴스나 날씨는 찾을 수 없다.
+- **기본 상식** (`server/base.js`): 처음부터 아는 사실 약 1,480개. 한 줄에 `주어|사실;사실` 꼴로 더 넣을 수 있다.
 - **말하는 뇌** (`server/voice.js`, `server/voice.json`): 숫자 약 98만 개짜리 글자 단위 트랜스포머. 배운 사실을 재료로 대답, 이야기, 짧은 글을 한 글자씩 짓는다. 지은 문장이 사실과 어긋나면 버리고 다시 짓고, 끝내 안 되면 배운 문장을 그대로 말한다.
 
 ## Render에 올리기 (Web Service)
@@ -71,3 +73,5 @@ npm test
 ## 낱말 목록
 
 끝말잇기 낱말(`server/words.json`)은 [Open Korean Text](https://github.com/open-korean-text/open-korean-text)(Apache License 2.0)의 명사 사전을 추리고 쉬운 낱말을 더해 `train/words.py`로 만들었다. 라이선스 전문: https://www.apache.org/licenses/LICENSE-2.0
+
+말뜻 학습 자료와 `server/pairs.json`에는 [songys/Chatbot_data](https://github.com/songys/Chatbot_data)(MIT License, Copyright (c) 2018 Youngsook Song)의 문장을 골라 다듬어 썼다. `train/pairs.js`로 다시 만들 수 있고, 라이선스 전문은 `train/LICENSE-Chatbot_data.txt`에 있다. 위키백과에서 찾은 글은 CC BY-SA 4.0을 따른다.

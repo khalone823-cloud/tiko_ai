@@ -104,7 +104,7 @@ function glow(ids) { lit = ids; $('dots').classList.toggle('dim', lit.some(i => 
 /* ---- 대화: 교육 · 질문 · 채팅 ---- */
 const TAB = {
   teach: { hint: () => pend ? '답을 적어 줘' : '예: 고양이는 동물이야', none: '티코에게 새로운 걸 가르쳐 줘!\n"고양이는 동물이야"처럼 말하면 바로 외워.\n소설, 시, 백과 글을 통째로 붙여넣어도 알아서 읽어.' },
-  ask: { hint: () => '무엇이든 물어봐', none: '티코에게 물어봐!\n배운 걸 이어서 생각하고, 이야기도 지어 줘.', tips: ['너는 누구야?', '바다에 사는 동물은 뭐야?', '고래는 왜 새끼를 낳아?', '고래랑 상어는 포유류야?', '인공지능이 뭐야?', '12 곱하기 7은?', '고래 이야기 지어줘', '석영에 대해 글 써줘', '고양이랑 강아지 비교해줘', '뭐 알아?', '심심해'] },
+  ask: { hint: () => '무엇이든 물어봐', none: '티코에게 물어봐!\n배운 걸 이어서 생각하고, 이야기도 지어 줘.\n"오로라 검색해줘"라고 하면 위키백과에서 찾아 줘.', tips: ['너는 누구야?', '바다에 사는 동물은 뭐야?', '고래는 왜 새끼를 낳아?', '고래랑 상어는 포유류야?', '인공지능이 뭐야?', '12 곱하기 7은?', '고래 이야기 지어줘', '석영에 대해 글 써줘', '고양이랑 강아지 비교해줘', '뭐 알아?', '오로라 검색해줘', '심심해'] },
   play: { game: true, hint: () => '이을 낱말' },
   talk: { hint: () => '친구들에게 말하기', none: '친구들끼리 이야기하는 곳이야.\n여기서 한 말은 티코가 배우지 않아.' },
 };
@@ -124,6 +124,7 @@ function show(m, old) {
   }
   d.append(el('p', { textContent: m.text }));
   if (m.tag) d.append(el('p', { className: 'by', textContent: m.tag }));
+  if (m.src && /^https:\/\//.test(m.src.url)) d.append(el('p', { className: 'by' }, el('a', { href: m.src.url, target: '_blank', rel: 'noopener noreferrer', textContent: m.src.title })));
   if (m.steps?.length) d.append(el('ol', { style: 'margin:8px 0 0' }, ...m.steps.map(s => el('li', { textContent: s }))));
   if (m.acts?.length) { const a = el('div', { className: 'acts' }, ...m.acts.map(x => el('button', { type: 'button', textContent: x.l, onclick() { send({ t: 'act', id: m.id, i: x.i }); } }))); a.dataset.id = m.id; d.append(a); }
   const v = $(ch), low = me || v.scrollHeight - v.scrollTop - v.clientHeight < 140; l.querySelector('.none')?.remove(); l.append(d); while (l.children.length > 150) l.firstChild.remove(); if (low && !old) v.scrollTop = 1e9;
