@@ -74,4 +74,4 @@ npm test
 
 끝말잇기 낱말(`server/words.json`)은 [Open Korean Text](https://github.com/open-korean-text/open-korean-text)(Apache License 2.0)의 명사 사전을 추리고 쉬운 낱말을 더해 `train/words.py`로 만들었다. 라이선스 전문: https://www.apache.org/licenses/LICENSE-2.0
 
-말뜻 학습 자료와 `server/pairs.json`에는 [songys/Chatbot_data](https://github.com/songys/Chatbot_data)(MIT License, Copyright (c) 2018 Youngsook Song)의 문장을 골라 다듬어 썼다. `train/pairs.js`로 다시 만들 수 있고, 라이선스 전문은 `train/LICENSE-Chatbot_data.txt`에 있다. 위키백과에서 찾은 글은 CC BY-SA 4.0을 따른다.
+말뜻 학습 자료와 `server/pairs.json`에는 [songys/Chatbot_data](https://github.com/songys/Chatbot_data)(MIT License, songys, 2018)의 문장을 골라 다듬어 썼다. `train/pairs.js`로 다시 만들 수 있고, 라이선스 전문은 `train/LICENSE-Chatbot_data.txt`에 있다. 위키백과에서 찾은 글은 CC BY-SA 4.0을 따른다.

@@ -14,5 +14,5 @@ function casual(a) {
   } return out.length ? out.join(' ') : null;
 }
 const seen = new Set(), P = []; let lost = 0; for (const [q, a, l] of rows) { if (l !== '0' || BADQ.test(q) || BADA.test(a) || q.length > 30 || a.length > 60) continue; const c = casual(a); if (c && /(네가네|너네|로봇|시켜드|여보|아가씨|월급|회사)/.test(c)) continue; if (!c) { lost++; continue; } const k = unslang(q).replace(/[\s.!?~]/g, ''); if (seen.has(k + c)) continue; seen.add(k + c); P.push([q.trim(), c]); }
-fs.writeFileSync(path.join(__dirname, '../server/pairs.json'), JSON.stringify({ license: 'songys/Chatbot_data, MIT License, Copyright (c) 2018 Youngsook Song', pairs: P })); console.log(P.length, '못 바꾼 말', lost);
+fs.writeFileSync(path.join(__dirname, '../server/pairs.json'), JSON.stringify({ license: 'songys/Chatbot_data, MIT License, songys, 2018', pairs: P })); console.log(P.length, '못 바꾼 말', lost);
 if (process.argv[3]) for (let i = 0; i < 70; i++) { const p = P[Math.random() * P.length | 0]; console.log(p.join(' → ')); }
